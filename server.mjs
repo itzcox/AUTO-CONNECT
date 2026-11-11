@@ -1,3 +1,4 @@
+import {createSellerOperations} from './seller-operations.mjs';
 import {createAdminOperations} from './admin-operations.mjs';
 import { createServer } from 'node:http';
 import { readFile, mkdir, stat } from 'node:fs/promises';
@@ -172,9 +173,12 @@ function storeVehicleImages(vehicleId,images) {
 const publicSelect=`SELECT v.id,v.dealer_id,v.make,v.model,v.trim,v.year,v.price_minor,v.currency,v.mileage,v.fuel,v.transmission,v.engine,v.engine_cc,v.drivetrain,v.body_type,v.exterior,v.interior,v.doors,v.seats,v.condition,v.accident_history,v.ownership_history,v.registration_status,v.import_status,v.city,v.country,v.description,v.listing_data,v.status,v.created_at,v.updated_at,v.is_demo,dp.business_name dealer_name,dp.seller_type,dp.city dealer_city,dp.region dealer_region,dp.status dealer_status,dp.phone dealer_phone,dp.whatsapp dealer_whatsapp,dp.public_phone,dp.public_whatsapp,dp.website dealer_website
   FROM vehicles v LEFT JOIN dealer_profiles dp ON dp.user_id=v.dealer_id LEFT JOIN users seller ON seller.id=v.dealer_id`;
 const allowedSort={newest:'v.created_at DESC',oldest:'v.created_at ASC',priceAsc:'v.price_minor ASC',priceDesc:'v.price_minor DESC',mileage:'v.mileage ASC',year:'v.year DESC'};
+function identitySql(){return (process.env.REQUIRE_SELLER_IDENTITY==='true'||process.env.NODE_ENV==='production')?" AND (v.is_demo=1 OR v.dealer_id IN (SELECT seller_id FROM seller_identity WHERE status='verified'"+(process.env.NODE_ENV==='production'?" AND livemode=1":'')+"))":'';}
+function sellerIdentityAllowed(owner){if(process.env.REQUIRE_SELLER_IDENTITY!=='true'&&process.env.NODE_ENV!=='production')return true;const verification=sellerOperations.identity(owner);return verification.status==='verified'&&(process.env.NODE_ENV!=='production'||verification.verifiedForProduction);}
 function listVehicles(url) {
   const terms=["v.status='active'",'v.deleted_at IS NULL',"(v.is_demo=1 OR (dp.status='approved' AND seller.status='active'))"]; const values=[];
   const set=(sql,val)=>{if(val!==null && val!==undefined && val!==''){terms.push(sql);values.push(val);}};
+  if(identitySql())terms.push(identitySql().replace(/^ AND /,''));
   const q=url.searchParams.get('q')?.trim(); if(q){const p=`%${q.slice(0,80)}%`;terms.push('(v.make LIKE ? OR v.model LIKE ? OR v.trim LIKE ? OR v.engine LIKE ? OR v.body_type LIKE ? OR v.exterior LIKE ? OR v.import_status LIKE ? OR v.city LIKE ? OR v.country LIKE ? OR dp.business_name LIKE ?)');values.push(p,p,p,p,p,p,p,p,p,p);}
   set('v.make=?',url.searchParams.get('make'));set('v.model LIKE ?',url.searchParams.get('model')?.trim()?`%${url.searchParams.get('model').trim().slice(0,80)}%`:null);
   set('v.fuel=?',url.searchParams.get('fuel'));set('v.transmission=?',url.searchParams.get('transmission'));set('v.condition=?',url.searchParams.get('condition'));
@@ -203,7 +207,7 @@ function listVehicles(url) {
   return {items:rows.map(carFromRow),page,limit,total,pages:Math.ceil(total/limit)};
 }
 function getVehicle(vehicleId) {
-  const row=db.prepare(`${publicSelect} WHERE v.id=? AND v.status='active' AND v.deleted_at IS NULL AND (v.is_demo=1 OR (dp.status='approved' AND seller.status='active'))`).get(vehicleId);
+  const row=db.prepare(`${publicSelect} WHERE v.id=? AND v.status='active' AND v.deleted_at IS NULL AND (v.is_demo=1 OR (dp.status='approved' AND seller.status='active'))${identitySql()}`).get(vehicleId);
   return row?carFromRow(row):null;
 }
 function getPriceContext(vehicle) {
@@ -229,9 +233,11 @@ function rateLimit(req,res) {
 }
 
 const adminOperations=createAdminOperations({db,send,fail,body,requireCsrf,adminLog});
+const sellerOperations=createSellerOperations({db,send,fail,body,requireCsrf,adminLog});
 async function api(req,res,url) {
   const p=url.pathname; const method=req.method; const user=session(req);
   if(await adminOperations(req,res,url,user))return;
+  if(await sellerOperations(req,res,url,user))return;
   if(p==='/' && method==='GET') return null;
   if(p==='/api/health'&&method==='GET') return send(res,200,{status:'ok',service:'apex-marketplace-mvp',database:'connected'});
   const mediaPath=p.match(/^\/api\/media\/([\w-]+)$/);
@@ -239,7 +245,7 @@ async function api(req,res,url) {
     const media=db.prepare(`SELECT m.id,m.mime_type,m.data,v.status,v.deleted_at,v.is_demo,v.dealer_id,dp.status dealer_status,seller.status seller_status
       FROM vehicle_media m JOIN vehicles v ON v.id=m.vehicle_id LEFT JOIN dealer_profiles dp ON dp.user_id=v.dealer_id LEFT JOIN users seller ON seller.id=v.dealer_id WHERE m.id=?`).get(mediaPath[1]);
     if(!media)return fail(res,404,'Photo not found.');
-    const publicListing=media.deleted_at===null&&media.status==='active'&&(media.is_demo===1||media.dealer_status==='approved'&&media.seller_status==='active');
+    const publicListing=(media.is_demo===1||sellerIdentityAllowed(media.dealer_id))&&media.deleted_at===null&&media.status==='active'&&(media.is_demo===1||media.dealer_status==='approved'&&media.seller_status==='active');
     const privateOwner=user?.role==='admin'||user?.role==='dealer'&&user.id===media.dealer_id;
     if(!publicListing&&!privateOwner)return fail(res,404,'Photo not found.');
     res.writeHead(200,{'Content-Type':media.mime_type,'Content-Length':media.data.length,'X-Content-Type-Options':'nosniff','Cache-Control':publicListing?'public, max-age=300':'private, no-store'});return res.end(media.data);
@@ -251,8 +257,9 @@ async function api(req,res,url) {
     const profile=db.prepare(`SELECT dp.user_id,dp.seller_type,dp.business_name,dp.description,dp.city,dp.country,dp.region,dp.contact_email,dp.phone,dp.whatsapp,dp.public_phone,dp.public_whatsapp,dp.preferred_contact,dp.website,dp.profile_photo_url,dp.logo_url,dp.years_in_business,dp.opening_hours,dp.created_at,dp.status,u.status user_status
       FROM dealer_profiles dp JOIN users u ON u.id=dp.user_id WHERE dp.user_id=? AND dp.status='approved' AND u.status='active'`).get(sellerRoute[1]);
     if(!profile)return fail(res,404,'Seller profile is not available.');
-    const vehicles=db.prepare(`${publicSelect} WHERE v.dealer_id=? AND v.status='active' AND v.deleted_at IS NULL ORDER BY v.created_at DESC`).all(profile.user_id).map(carFromRow);
+    const vehicles=db.prepare(`${publicSelect} WHERE v.dealer_id=? AND v.status='active' AND v.deleted_at IS NULL${identitySql()} ORDER BY v.created_at DESC`).all(profile.user_id).map(carFromRow);
     const publicProfile={id:profile.user_id,type:profile.seller_type,name:profile.business_name,description:profile.description,city:profile.city,region:profile.region,country:profile.country,phone:profile.public_phone?profile.phone:'',whatsapp:profile.public_whatsapp?profile.whatsapp:'',preferredContact:profile.preferred_contact,website:profile.website,profilePhoto:profile.profile_photo_url,logo:profile.logo_url,yearsInBusiness:profile.years_in_business,openingHours:profile.seller_type==='dealer'?profile.opening_hours:'',memberSince:profile.created_at,activeCount:vehicles.length,soldCount:db.prepare("SELECT count(*) n FROM vehicles WHERE dealer_id=? AND status='sold' AND deleted_at IS NULL AND is_demo=0").get(profile.user_id).n};
+    const store=sellerOperations.publicStore(profile.user_id);Object.assign(publicProfile,{store,name:store.displayName||publicProfile.name,description:store.description||publicProfile.description,logo:store.logoUrl||publicProfile.logo,openingHours:store.openingHours||publicProfile.openingHours});
     return send(res,200,{profile:publicProfile,vehicles});
   }
   if(p==='/api/buyer/recently-viewed'&&method==='GET') {
@@ -378,8 +385,11 @@ async function api(req,res,url) {
   if(p==='/api/enquiries'&&method==='POST') {
     if(!requireRole(user,'buyer',res)||!requireCsrf(req,res,user))return;
     const b=await body(req);const vehicle=getVehicle(String(b.vehicleId||''));const message=String(b.message||'').trim();
-    if(!vehicle)return fail(res,404,'Vehicle not found.');if(message.length<12||message.length>2000)return fail(res,400,'Write an enquiry between 12 and 2,000 characters.');
+    if(!vehicle)return fail(res,404,'Vehicle not found.');
+    if(message.length<12||message.length>2000)return fail(res,400,'Write an enquiry between 12 and 2,000 characters.');
     const dealerId=db.prepare('SELECT dealer_id FROM vehicles WHERE id=?').get(vehicle.id)?.dealer_id||null;
+    if(dealerId&&sellerOperations.isBlocked(dealerId,user.id))return fail(res,403,'This seller is not accepting messages from this account.');
+    if(dealerId&&sellerOperations.isVacation(dealerId))return fail(res,409,'This seller is temporarily away. Try again when their store reopens.');
     const enquiryId=id();db.prepare('INSERT INTO enquiries(id,vehicle_id,buyer_id,dealer_id,message) VALUES(?,?,?,?,?)').run(enquiryId,vehicle.id,user.id,dealerId,message);
     addNotification(dealerId,'enquiry',`New enquiry for ${vehicle.year} ${vehicle.make} ${vehicle.model}.`);
     return send(res,201,{id:enquiryId,status:'new',notice:'Stored in this marketplace database. Email delivery is not configured.'});
@@ -397,6 +407,7 @@ async function api(req,res,url) {
     const enquiry=db.prepare('SELECT id,buyer_id,dealer_id,message,created_at,status FROM enquiries WHERE id=?').get(enquiryThread[1]);
     if(!enquiry)return fail(res,404,'Enquiry not found.');
     if(user.role==='buyer'&&enquiry.buyer_id!==user.id||user.role==='dealer'&&enquiry.dealer_id!==user.id)return fail(res,404,'Enquiry not found.');
+    if(method==='POST'&&user.role==='buyer'&&sellerOperations.isBlocked(enquiry.dealer_id,user.id))return fail(res,403,'This conversation is no longer accepting messages.');
     if(method==='GET') {
       const replies=db.prepare(`SELECT m.id,m.sender_id,u.role sender_role,m.message,m.created_at FROM enquiry_messages m JOIN users u ON u.id=m.sender_id WHERE m.enquiry_id=? ORDER BY m.created_at,m.id`).all(enquiry.id);
       return send(res,200,{items:[{id:enquiry.id,sender_id:enquiry.buyer_id,sender_role:'buyer',message:enquiry.message,created_at:enquiry.created_at},...replies]});
@@ -529,7 +540,7 @@ async function api(req,res,url) {
     if(!requireRole(user,'dealer',res)||!requireCsrf(req,res,user))return;
     const current=db.prepare('SELECT id,status FROM vehicles WHERE id=? AND dealer_id=? AND deleted_at IS NULL').get(dealerVehicleStatus[1],user.id);
     if(!current)return fail(res,404,'Vehicle record not found.');
-    const {status}=await body(req);const transitions={active:['paused','sold'],paused:['active','sold']};
+    const {status}=await body(req);if(status==='active'&&!sellerIdentityAllowed(user.id))return fail(res,409,'Provider identity verification is required before this listing can be published.');const transitions={active:['paused','sold'],paused:['active','sold']};
     if(!transitions[current.status]?.includes(status))return fail(res,409,'That availability change is not allowed for this listing.');
     db.prepare('UPDATE vehicles SET status=?,updated_at=? WHERE id=? AND dealer_id=?').run(status,nowIso(),current.id,user.id);
     if(status==='sold'){for(const row of db.prepare('SELECT DISTINCT buyer_id FROM enquiries WHERE vehicle_id=?').all(current.id))addNotification(row.buyer_id,'availability','A vehicle you enquired about has been marked sold.');}
@@ -583,6 +594,7 @@ async function api(req,res,url) {
     if(!requireRole(user,'admin',res)||!requireCsrf(req,res,user))return;
     const vehicle=db.prepare('SELECT dealer_id,make,model,year FROM vehicles WHERE id=? AND status=\'pending\' AND deleted_at IS NULL').get(approve[1]);
     if(!vehicle)return fail(res,404,'Pending vehicle not found.');
+    if((process.env.REQUIRE_SELLER_IDENTITY==='true'||process.env.NODE_ENV==='production')&&vehicle.dealer_id&&(sellerOperations.identity(vehicle.dealer_id).status!=='verified'||process.env.NODE_ENV==='production'&&!sellerOperations.identity(vehicle.dealer_id).verifiedForProduction))return fail(res,409,'Provider identity verification is required before publishing this seller’s listings.');
     db.prepare("UPDATE vehicles SET status='active',updated_at=? WHERE id=?").run(nowIso(),approve[1]);
     addNotification(vehicle.dealer_id,'listing_review',`Your ${vehicle.year} ${vehicle.make} ${vehicle.model} listing is approved.`);
     adminLog(user,'vehicle.approve','vehicle',approve[1]);return send(res,200,{status:'active'});

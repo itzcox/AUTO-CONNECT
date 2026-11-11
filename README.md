@@ -47,3 +47,7 @@ See [MARKETPLACE-AUDIT.md](MARKETPLACE-AUDIT.md), [SECURITY-AUDIT.md](SECURITY-A
 ## Administration
 
 Open /admin with a server-provisioned administrator account. The operations workspace covers people, roles, listings, approvals, content, billing records, support, analytics, audit, integrations and privacy. See [ADMIN-OPERATIONS.md](ADMIN-OPERATIONS.md) for working features and external connections still required. Interface work follows [DESIGN.md](DESIGN.md).
+
+## Seller workspace
+
+The seller console uses the same Apple-inspired design as administration. It includes private setup, inventory/drafts, store publication, order/case records, messages, secure identity-provider handoff, performance and support. See [SELLER-WORKSPACE.md](SELLER-WORKSPACE.md) for provider setup, verification rules, tests and the services still required for live trading.

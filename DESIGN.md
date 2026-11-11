@@ -9,3 +9,5 @@ Admin colors live in `src/admin.css`: near-black canvas, dark slate panels, pale
 Tables use search, filters, clear selection counts and pagination. Destructive or access-changing actions need explicit confirmation. Dialogs use native focus management, Escape dismissal, clear validation and unsaved-change protection. A support preview always identifies the administrator and remains read-only.
 
 The marketplace keeps its existing visual identity and behaviors unless a later brief requests a redesign. Apply the same Apple Design principles to future interface changes throughout the project.
+
+The seller workspace follows this same system. Wallet and verification screens must distinguish real provider outcomes from local records or test results. Preserve the existing vehicle editor and buyer conversations while extending seller operations.
