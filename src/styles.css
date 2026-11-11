@@ -19,6 +19,10 @@
   button, a { -webkit-tap-highlight-color: transparent; }
   button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
   ::selection { color: #111; background: #60a5fa; }
+  html { color-scheme: dark; scrollbar-color: #52525b #111; }
+  input, textarea { caret-color: #60a5fa; }
+  a { text-underline-offset: .2em; }
+  h1, h2, h3 { text-wrap: balance; }
 }
 
 @layer components {
@@ -31,6 +35,16 @@
 }
 
 .vehicle-photo { aspect-ratio: 1.65; }
+.hero-title { font-size: clamp(3rem, 5.5vw, 5rem); letter-spacing: -.035em; line-height: 1.04; }
+.hero-search:focus-within { border-color: #60a5fa; }
+.hero-search input:focus-visible { outline-offset: 4px; border-radius: 2px; }
+.light-surface { color-scheme: light; }
+.light-surface .text-zinc-400 { color: #52525b; }
+.light-surface :focus-visible { outline-color: #1d4ed8; }
+.featured-car { transition: border-color 180ms ease; }
+.featured-car:hover { border-color: #60a5fa; }
+.featured-car:focus-visible { outline-offset: -3px; }
+.price { font-variant-numeric: tabular-nums; }
 .vehicle-card { transition: transform 180ms cubic-bezier(.23,1,.32,1), border-color 180ms ease; }
 .vehicle-card__image { transition: transform 220ms cubic-bezier(.23,1,.32,1); }
 .field::placeholder { color: #a1a1aa; opacity: 1; }
