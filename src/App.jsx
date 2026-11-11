@@ -107,6 +107,7 @@ function App() {
   else if(path==='/credits'||path==='/credits.html')page=<Credits />;
   else page=<NotFound />;
 
+  if(path==='/dealer/dashboard'&&user?.role==='dealer')return <SellerWorkspace user={user} csrf={csrf} onNotify={notify} request={request} onLogout={logout}/>;
   if(path==='/admin'&&user?.role==='admin')return <AdminWorkspace user={user} csrf={csrf} request={request} onNotify={notify} onLogout={logout}/>;
   const selectedCars=cars.filter(c=>compared.has(c.id));
   return <>
