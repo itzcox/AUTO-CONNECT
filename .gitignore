@@ -1,0 +1,15 @@
+
+# Generated files and local data
+node_modules/
+dist/
+test-results/
+playwright-report/
+.taste-skill/
+data/
+.env
+.env.*
+!.env.example
+*.log
+*.zip
+.DS_Store
+Thumbs.db
