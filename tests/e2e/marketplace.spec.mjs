@@ -127,15 +127,17 @@ test('dealer listing, photos, admin approval, buyer conversation and report mode
     await admin.getByLabel('Email address').fill('qa-admin@example.test');
     await admin.getByLabel('Password').fill('QA-Only-Admin-2026-MotorMarket');
     await admin.getByRole('button',{name:'Sign in'}).click();
-    await expect(admin).toHaveURL(/\/admin$/);
-    await expect(admin.getByRole('heading',{name:'Marketplace review'})).toBeVisible();
-    await expect(admin.getByText('All accounts').locator('..').locator('b')).toHaveText('4');
+    await expect(admin).toHaveURL(/\/admin(?:\?|$)/);
+    await expect(admin.getByRole('heading',{name:'Everything in view.'})).toBeVisible();
+    await expect(admin.getByText('4 total')).toBeVisible();
+    await admin.getByRole('button',{name:'Review approvals',exact:true}).click();
     await expect(admin.getByRole('button',{name:'Approve'})).toHaveCount(2);
     await admin.getByRole('button',{name:'Approve'}).first().click();
-    await expect(admin.getByRole('status').filter({hasText:'Dealer profile approved'})).toBeVisible();
+    await admin.getByRole('button',{name:'Confirm action',exact:true}).click();
     await expect(admin.getByRole('button',{name:'Approve'})).toHaveCount(1);
     await admin.getByRole('button',{name:'Approve'}).click();
-    await expect(admin.getByRole('status').filter({hasText:'Vehicle listing approved'})).toBeVisible();
+    await admin.getByRole('button',{name:'Confirm action',exact:true}).click();
+    await expect(admin.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);
 
     await buyer.goto('/browse');
     await buyer.getByPlaceholder('Make, model or location').fill(model);
@@ -170,11 +172,13 @@ test('dealer listing, photos, admin approval, buyer conversation and report mode
     await buyer.getByRole('dialog').getByRole('textbox',{name:'Details'}).fill('QA moderation test record.');
     await buyer.getByRole('dialog').getByRole('button',{name:'Send report'}).click();
 
-    await admin.reload();
-    await admin.getByRole('button',{name:'Review'}).click();
-    await expect(admin.getByText('reviewing',{exact:true})).toBeVisible();
-    await admin.getByRole('button',{name:'Resolve'}).click();
-    await expect(admin.getByText('No reports need review.')).toBeVisible();
+    await admin.goto('/admin?section=moderation');
+    await admin.getByRole('button',{name:'Review',exact:true}).click();
+    await admin.getByRole('button',{name:'Confirm action',exact:true}).click();
+    await expect(admin.getByRole('table').getByText('reviewing',{exact:true})).toBeVisible();
+    await admin.getByRole('button',{name:'Resolve',exact:true}).click();
+    await admin.getByRole('button',{name:'Confirm action',exact:true}).click();
+    await expect(admin.getByRole('table').getByText('resolved',{exact:true})).toBeVisible();
 
     await dealer.reload();
     await expect(dealer.getByText(/1 enquiries/)).toBeVisible();
