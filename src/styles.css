@@ -1,0 +1,44 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+  --color-market-black: #111111;
+  --color-market-blue: #60a5fa;
+  --color-market-white: #f1f1f1;
+  --color-market-steel: #777777;
+}
+
+@layer base {
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 88px; background: #111; }
+  body { margin: 0; min-width: 320px; background: #111; color: #f1f1f1; font-family: "DM Sans", sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+  ::selection { color: #111; background: #60a5fa; }
+}
+
+@layer components {
+  .eyebrow { @apply flex items-center gap-3 font-mono text-[10px] uppercase tracking-[.18em] text-zinc-400; }
+  .eyebrow::before { content: ""; @apply h-px w-7 bg-market-blue; }
+  .btn-primary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-market-blue px-5 text-sm font-semibold text-black transition duration-200 hover:bg-[#93c5fd] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-secondary { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-white/20 bg-white/[.03] px-5 text-sm font-medium text-white transition duration-200 hover:border-white/40 hover:bg-white/[.07] active:scale-[.98]; }
+  .field { @apply min-h-12 w-full rounded-md border border-white/10 bg-white/[.04] px-3.5 text-sm text-white placeholder:text-zinc-400 transition focus:border-market-blue; }
+  .surface { @apply rounded-xl border border-white/10 bg-white/[.035]; }
+}
+
+.vehicle-photo { aspect-ratio: 1.65; }
+.vehicle-card { transition: transform 180ms cubic-bezier(.23,1,.32,1), border-color 180ms ease; }
+.vehicle-card__image { transition: transform 220ms cubic-bezier(.23,1,.32,1); }
+.field::placeholder { color: #a1a1aa; opacity: 1; }
+button:active, a.btn-primary:active, a.btn-secondary:active { transform: scale(.98); }
+@media (hover: hover) and (pointer: fine) {
+  .vehicle-card:hover { transform: translateY(-3px); border-color: rgb(255 255 255 / .22); }
+  .vehicle-card:hover .vehicle-card__image { transform: scale(1.025); }
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display:none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
