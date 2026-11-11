@@ -1,3 +1,4 @@
+import {createAdminOperations} from './admin-operations.mjs';
 import { createServer } from 'node:http';
 import { readFile, mkdir, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
@@ -227,8 +228,10 @@ function rateLimit(req,res) {
   return true;
 }
 
+const adminOperations=createAdminOperations({db,send,fail,body,requireCsrf,adminLog});
 async function api(req,res,url) {
   const p=url.pathname; const method=req.method; const user=session(req);
+  if(await adminOperations(req,res,url,user))return;
   if(p==='/' && method==='GET') return null;
   if(p==='/api/health'&&method==='GET') return send(res,200,{status:'ok',service:'apex-marketplace-mvp',database:'connected'});
   const mediaPath=p.match(/^\/api\/media\/([\w-]+)$/);

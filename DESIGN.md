@@ -1,0 +1,11 @@
+# Interface direction
+
+The user requests Apple Design for Auto Connect's interface work: familiar navigation, clear hierarchy, restrained depth, direct manipulation where appropriate, immediate press feedback, accessible controls and reduced-motion alternatives. Preserve the blue and black brand palette.
+
+The admin surface prioritizes completing operational tasks. Use the platform system font, size-specific tracking, comfortable line height, a persistent navigation region on desktop and a compact navigation drawer on phones. Controls remain usable during transitions. Avoid decorative motion and bounce on ordinary menus.
+
+Admin colors live in `src/admin.css`: near-black canvas, dark slate panels, pale blue actions, high-contrast text, muted secondary text and restrained semantic status colors. Keep external-service status honest. Empty database records stay empty rather than displaying invented business metrics.
+
+Tables use search, filters, clear selection counts and pagination. Destructive or access-changing actions need explicit confirmation. Dialogs use native focus management, Escape dismissal, clear validation and unsaved-change protection. A support preview always identifies the administrator and remains read-only.
+
+The marketplace keeps its existing visual identity and behaviors unless a later brief requests a redesign. Apply the same Apple Design principles to future interface changes throughout the project.

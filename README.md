@@ -43,3 +43,7 @@ See [MARKETPLACE-AUDIT.md](MARKETPLACE-AUDIT.md), [SECURITY-AUDIT.md](SECURITY-A
 - `src/App.jsx`: React pages, forms and marketplace interactions.
 - `src/styles.css`: Tailwind entry and design system.
 - `SECURITY.md`: deployment/security guidance.
+
+## Administration
+
+Open /admin with a server-provisioned administrator account. The operations workspace covers people, roles, listings, approvals, content, billing records, support, analytics, audit, integrations and privacy. See [ADMIN-OPERATIONS.md](ADMIN-OPERATIONS.md) for working features and external connections still required. Interface work follows [DESIGN.md](DESIGN.md).
