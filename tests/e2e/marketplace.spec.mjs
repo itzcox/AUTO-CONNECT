@@ -1,3 +1,4 @@
+import {listingFee} from '../../listing-billing.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {test,expect} from '@playwright/test';
 
@@ -126,7 +127,7 @@ test('dealer listing, photos, admin approval, buyer conversation and report mode
 
     await expect(dealer.getByRole('button',{name:'Submit for approval',exact:true})).toHaveCount(0);
     // Isolated provider-success fixture: real payment collection is tested with a mocked provider in listing-billing.test.mjs.
-    const fixture=new DatabaseSync(process.env.DATABASE_PATH);for(const v of fixture.prepare("SELECT id,dealer_id FROM vehicles WHERE status='pending'").all())fixture.prepare("INSERT OR IGNORE INTO listing_fee_payments(reference,seller_id,vehicle_id,amount_minor,currency,status,created_at) VALUES(?,?,?,?,?,'paid',?)").run('fixture_'+v.id,v.dealer_id,v.id,5000,'GHS',new Date().toISOString());fixture.close();
+    const fixture=new DatabaseSync(process.env.DATABASE_PATH);for(const v of fixture.prepare("SELECT id,dealer_id,price_minor,currency FROM vehicles WHERE status='pending'").all())fixture.prepare("INSERT OR IGNORE INTO listing_fee_payments(reference,seller_id,vehicle_id,amount_minor,currency,status,created_at) VALUES(?,?,?,?,?,'paid',?)").run('fixture_'+v.id,v.dealer_id,v.id,listingFee(v.price_minor,v.currency),'GHS',new Date().toISOString());fixture.close();
     await admin.goto('/admin');
     await admin.getByLabel('Email address').fill('qa-admin@example.test');
     await admin.getByLabel('Password').fill('QA-Only-Admin-2026-MotorMarket');
