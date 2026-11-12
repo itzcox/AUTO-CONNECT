@@ -14,7 +14,7 @@ async function registerBuyer(page,email=buyerEmail){
   await page.getByLabel('Password').fill(accountPassword);
   await page.getByRole('button',{name:'Create account'}).click();
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByRole('heading',{name:'Your shortlist'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Hello, QA.'})).toBeVisible();
 }
 
 test('guest discovery, combined filters, comparison, buyer registration and sign out',async({page})=>{
@@ -160,7 +160,8 @@ test('dealer listing, photos, admin approval, buyer conversation and report mode
     await expect(dealer.getByText(reply,{exact:true})).toBeVisible();
 
     await buyer.goto('/account');
-    await expect(buyer.getByRole('heading',{name:'Your shortlist'})).toBeVisible();
+    await expect(buyer.getByRole('heading',{name:'Hello, QA.'})).toBeVisible();
+    await buyer.getByRole('navigation',{name:'Buyer navigation'}).getByRole('button',{name:'Messages',exact:true}).click();
     await buyer.getByRole('button',{name:'View conversation'}).click();
     await expect(buyer.getByText(reply,{exact:true})).toBeVisible();
 
@@ -209,3 +210,4 @@ test('private seller can save and resume a vehicle draft after reload',async({pa
   await expect(page.getByLabel('Manufacturer')).toHaveValue('Honda');
   await expect(page.getByLabel('Model')).toHaveValue('Civic Draft QA');
 });
+
