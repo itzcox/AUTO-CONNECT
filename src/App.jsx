@@ -1,3 +1,4 @@
+import BuyerConsole from './BuyerConsole.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, BookmarkPlus, Check, ChevronDown,
@@ -17,7 +18,7 @@ const saveSet = (k,v) => localStorage.setItem(k,JSON.stringify([...v]));
 async function request(path,{method='GET',body,csrf}={}) {
   const headers={}; if(body!==undefined)headers['Content-Type']='application/json'; if(csrf&&method!=='GET')headers['X-CSRF-Token']=csrf;
   const res=await fetch(path,{method,headers,credentials:'same-origin',body:body===undefined?undefined:JSON.stringify(body)});
-  const data=await res.json().catch(()=>({})); if(!res.ok)throw new Error(data.error||'That request could not be completed.'); return data;
+  const data=await res.json().catch(()=>({})); if(!res.ok)throw Object.assign(new Error(data.error||'That request could not be completed.'),{fields:data.fields,status:res.status}); return data;
 }
 async function preparePhoto(file) {
   if(!file.type.startsWith('image/'))throw new Error('Choose an image file.');
@@ -108,6 +109,7 @@ function App() {
   else page=<NotFound />;
 
   if(path==='/dealer/dashboard'&&user?.role==='dealer')return <SellerWorkspace user={user} csrf={csrf} onNotify={notify} request={request} onLogout={logout}/>;
+  if(path==='/account'&&user?.role==='buyer')return <BuyerConsole user={user} csrf={csrf} onCsrf={setCsrf} request={request} onLogout={logout} Conversation={EnquiryThread} Password={PasswordSettings} Inbox={NotificationInbox}/>;
   if(path==='/admin'&&user?.role==='admin')return <AdminWorkspace user={user} csrf={csrf} request={request} onNotify={notify} onLogout={logout}/>;
   const selectedCars=cars.filter(c=>compared.has(c.id));
   return <>
@@ -364,3 +366,4 @@ function Footer() {return <footer className="border-t border-white/10 bg-[#0d0d0
 function FooterColumn({title,links}) {return <div><h2 className="text-sm font-medium text-zinc-300">{title}</h2><div className="mt-3 grid">{links.map(([x,y])=><a key={x} href={y} className="flex min-h-10 items-center text-sm text-zinc-400 hover:text-white">{x}</a>)}</div></div>;}
 
 export default App;
+

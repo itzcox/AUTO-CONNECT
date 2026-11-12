@@ -9,3 +9,5 @@
 @media(prefers-reduced-transparency:reduce){.ac-sidebar,.ac-topbar,.ac-dialog-head{backdrop-filter:none;background:#11161f}.ac-dialog::backdrop{backdrop-filter:none}}
 @media(prefers-contrast:more){.ac-admin{--ac-line:#ffffff50;--ac-muted:#c4d1e3}.ac-sidebar,.ac-topbar{background:#10141b;backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){.ac-admin *,.ac-dialog *{transition:none!important;animation:none!important}.ac-admin button:active{transform:none!important}}
+/* Keep the main form action above its fields across account workspaces. */
+.ac-form>.ac-form-actions{order:-1;margin:0;padding:0 0 16px;border-bottom:1px solid #ffffff12}
