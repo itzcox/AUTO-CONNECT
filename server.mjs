@@ -1,3 +1,4 @@
+import {createBuyerOperations} from './buyer-operations.mjs';
 import {createSellerOperations} from './seller-operations.mjs';
 import {createAdminOperations} from './admin-operations.mjs';
 import { createServer } from 'node:http';
@@ -234,10 +235,12 @@ function rateLimit(req,res) {
 
 const adminOperations=createAdminOperations({db,send,fail,body,requireCsrf,adminLog});
 const sellerOperations=createSellerOperations({db,send,fail,body,requireCsrf,adminLog});
+const buyerOperations=createBuyerOperations({db,send,fail,body,requireCsrf,identityService:sellerOperations,adminLog});
 async function api(req,res,url) {
   const p=url.pathname; const method=req.method; const user=session(req);
   if(await adminOperations(req,res,url,user))return;
   if(await sellerOperations(req,res,url,user))return;
+  if(await buyerOperations(req,res,url,user))return;
   if(p==='/' && method==='GET') return null;
   if(p==='/api/health'&&method==='GET') return send(res,200,{status:'ok',service:'apex-marketplace-mvp',database:'connected'});
   const mediaPath=p.match(/^\/api\/media\/([\w-]+)$/);
@@ -355,14 +358,14 @@ async function api(req,res,url) {
   if(p==='/api/favourites'&&method==='GET') {
     if(!requireRole(user,'buyer',res))return;
     const rows=db.prepare(`${publicSelect} JOIN favourites f ON f.vehicle_id=v.id WHERE f.user_id=? ORDER BY f.created_at DESC`).all(user.id);
-    return send(res,200,{items:rows.map(carFromRow)});
+    return send(res,200,{items:rows.map(row=>{const baseline=db.prepare('SELECT price_minor FROM buyer_saved_prices WHERE buyer_id=? AND vehicle_id=?').get(user.id,row.id);return {...carFromRow(row),available:!!getVehicle(row.id),priceChange:baseline?(row.price_minor-baseline.price_minor)/100:null};})});
   }
   const fav=p.match(/^\/api\/favourites\/([\w-]+)$/);
   if(fav&&['PUT','DELETE'].includes(method)) {
     if(!requireRole(user,'buyer',res)||!requireCsrf(req,res,user))return;
-    const vehicle=getVehicle(fav[1]);if(!vehicle)return fail(res,404,'Vehicle not found.');
-    if(method==='PUT')db.prepare('INSERT OR IGNORE INTO favourites(user_id,vehicle_id) VALUES(?,?)').run(user.id,fav[1]);
-    else db.prepare('DELETE FROM favourites WHERE user_id=? AND vehicle_id=?').run(user.id,fav[1]);
+    const vehicle=method==='DELETE'||getVehicle(fav[1]);if(!vehicle)return fail(res,404,'Vehicle not found.');
+    if(method==='PUT'){db.prepare('INSERT OR IGNORE INTO favourites(user_id,vehicle_id) VALUES(?,?)').run(user.id,fav[1]);db.prepare('INSERT OR IGNORE INTO buyer_saved_prices(buyer_id,vehicle_id,price_minor) VALUES(?,?,?)').run(user.id,fav[1],Math.round(vehicle.price*100));}
+    else {db.prepare('DELETE FROM favourites WHERE user_id=? AND vehicle_id=?').run(user.id,fav[1]);db.prepare('DELETE FROM buyer_saved_prices WHERE buyer_id=? AND vehicle_id=?').run(user.id,fav[1]);}
     return send(res,200,{saved:method==='PUT'});
   }
   if(p==='/api/saved-searches'&&method==='GET') {
@@ -684,4 +687,7 @@ const server=createServer(async(req,res)=>{
 server.listen(port,process.env.HOST||'127.0.0.1',()=>console.log(`Apex marketplace listening on ${process.env.HOST||'127.0.0.1'}:${port}`));
 process.on('SIGINT',()=>{server.close(()=>{db.close();process.exit(0);});});
 process.on('SIGTERM',()=>{server.close(()=>{db.close();process.exit(0);});});
+
+
+
 

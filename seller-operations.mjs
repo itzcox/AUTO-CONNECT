@@ -5,7 +5,7 @@ const fields={
  business:['legalName','registrationNumber','businessType','taxCountry','representative','ownershipNotes','providerReference'],
  store:['displayName','logoUrl','coverUrl','description','openingHours','pickupLocations','shippingPolicy','returnPolicy','cancellationPolicy','warrantyPolicy','vacationMode'],
  stock:['listingId','sku','quantity','threshold','variants','description'],
- orders:['reference','listingId','customerName','deliveryCity','amount','currency','deliveryMethod','tracking','carrier','items','notes'],
+ orders:['buyerId','reference','listingId','customerName','deliveryCity','amount','currency','deliveryMethod','tracking','carrier','items','notes'],
  returns:['orderId','reason','requestedAmount','currency','tracking','evidenceNotes','deadline','resolution'],
  disputes:['orderId','reason','evidenceNotes','deadline','requestedAmount','currency'],
  promotions:['code','discountPercent','startsAt','endsAt','eligibility','budget','bundleListings','description'],
@@ -33,9 +33,30 @@ export function createSellerOperations({db,send,fail,body,requireCsrf,adminLog,f
  function storeRecord(owner,kind,id,name,status,payload,current=null){const t=now();if(current)db.prepare('INSERT INTO seller_operation_history VALUES(?,?,?,?,?)').run(randomUUID(),id,owner,JSON.stringify(unpack(current)),t);db.prepare('INSERT INTO seller_operations VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,status=excluded.status,payload_json=excluded.payload_json,updated_at=excluded.updated_at,archived_at=excluded.archived_at').run(id,owner,kind,name,status,JSON.stringify(payload),current?.created_at||t,t,current?.archived_at||null);return unpack(one('SELECT * FROM seller_operations WHERE id=?',id));}
  const count=(table,where,...args)=>one(`SELECT count(*) n FROM ${table} WHERE ${where}`,...args).n;
  async function providerSession(params,idempotency){const response=await fetchProvider('https://api.stripe.com/v1/identity/verification_sessions',{method:'POST',headers:{Authorization:'Bearer '+env.STRIPE_IDENTITY_SECRET_KEY,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':idempotency},body:params,signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok)throw Object.assign(Error('The identity provider could not start this check. Contact verification support or try again.'),{status:502});return result;}
+ async function startHostedIdentity(user,b,flow='seller'){
+  const owner=user.id;const reject=(status,message)=>{throw Object.assign(new Error(message),{status});};
+  if(flow==='buyer'?user.role!=='buyer':user.role!=='dealer')return reject(403,'Account role does not match this verification flow.');
+
+   if(!identity(owner).connected)return reject(503,'Stripe Identity is not connected. Use verification support; do not upload identity documents to this app.');
+   if(b.consent!==true)return reject(400,'Read the provider information and consent before starting.');
+   if(!['passport','id_card','driving_license'].includes(b.documentType))return reject(400,'Choose a supported government document type.');
+   const current=one('SELECT * FROM seller_identity WHERE seller_id=?',owner);
+   let session;
+   if(current?.session_id&&['in_progress','unsuccessful'].includes(current.status)){
+    const response=await fetchProvider('https://api.stripe.com/v1/identity/verification_sessions/'+encodeURIComponent(current.session_id),{headers:{Authorization:'Bearer '+env.STRIPE_IDENTITY_SECRET_KEY},signal:AbortSignal.timeout(15000)});if(!response.ok)return reject(502,'Could not resume the provider session. Ask verification support for help.');session=await response.json();
+   }else{
+    if(current?.status==='verified'&&!(env.NODE_ENV==='production'&&!current.livemode))return reject(409,'This account is already verified. Request reverification through support when details change.');
+    const params=new URLSearchParams({type:'document','options[document][require_matching_selfie]':'true','options[document][require_live_capture]':'true','options[document][allowed_types][0]':b.documentType,'client_reference_id':owner,return_url:(env.PUBLIC_ORIGIN||'http://127.0.0.1:4287')+(flow==='buyer'?'/account?view=verification':'/dealer/dashboard?seller=verification')});
+    session=await providerSession(params,`seller-identity-${owner}-${current?.updated_at||'first'}`);
+   }
+   if(!session?.id||!/^https:\/\/verify\.stripe\.com\//.test(session.url||''))return reject(502,'The provider did not return a valid hosted verification link.');
+   db.prepare("INSERT INTO seller_identity(seller_id,session_id,status,updated_at,livemode) VALUES(?,?,'in_progress',?,?) ON CONFLICT(seller_id) DO UPDATE SET session_id=excluded.session_id,status='in_progress',reason='',updated_at=excluded.updated_at,livemode=excluded.livemode").run(owner,session.id,now(),session.livemode?1:0);
+   adminLog(user,flow+'.identity.start','identity',owner,{provider:'stripe_identity',consent:true,noticeVersion:'identity_notice_v1'});return {url:session.url,testMode:!session.livemode};
+  
+ }
  async function handler(req,res,url,user){
   const p=url.pathname;
-  if(p==='/api/seller/identity/webhook'&&req.method==='POST'){
+  if(['/api/seller/identity/webhook','/api/identity/webhook'].includes(p)&&req.method==='POST'){
    if(!env.STRIPE_IDENTITY_WEBHOOK_SECRET){fail(res,503,'Identity webhook is not configured.');return true;}
    const signature=String(req.headers['stripe-signature']||''),pieces=signature.split(',').map(x=>x.split('=')),timestamp=pieces.find(([k])=>k==='t')?.[1],signatures=pieces.filter(([k])=>k==='v1').map(([,v])=>v);
    let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>1_000_000){fail(res,413,'Event is too large.');return true;}}
@@ -72,6 +93,7 @@ export function createSellerOperations({db,send,fail,body,requireCsrf,adminLog,f
   }
   if(req.method==='GET'&&kind==='verification')return reply(200,{identity:identity(owner)});
   if(req.method==='GET'&&kind==='sessions')return reply(200,{items:all('SELECT rowid id,created_at,expires_at,CASE WHEN csrf_token=? THEN 1 ELSE 0 END current FROM sessions WHERE user_id=? AND expires_at>? ORDER BY created_at DESC',user.csrf_token||'',owner,now()).map(r=>({...r,name:r.current?'Current session':'Other session',status:'active'}))});
+  if(req.method==='GET'&&kind==='customers')return reply(200,{items:all("SELECT DISTINCT e.buyer_id id,coalesce(nullif(b.display_name,''),'Buyer') name FROM enquiries e LEFT JOIN buyer_profiles b ON b.user_id=e.buyer_id WHERE e.dealer_id=?",owner)});
   if(req.method==='GET'&&kind==='messages')return reply(200,{items:all('SELECT e.id,e.buyer_id buyerId,e.message,e.status,e.created_at,v.year,v.make,v.model FROM enquiries e JOIN vehicles v ON v.id=e.vehicle_id WHERE e.dealer_id=? ORDER BY e.created_at DESC',owner)});
   if(req.method==='GET'&&fields[kind]){
    let items=rows(owner,kind);if(['support','appeals'].includes(kind)){items=items.map(r=>{const mirrored=one('SELECT status,payload_json FROM operations_records WHERE id=?',r.id);return mirrored?{...r,status:mirrored.status,publicReply:JSON.parse(mirrored.payload_json).publicReply||''}:r;});}
@@ -81,23 +103,7 @@ export function createSellerOperations({db,send,fail,body,requireCsrf,adminLog,f
   if(req.method==='GET')return reject(404,'Seller collection not found.');
   const b=await body(req);if(!b||typeof b!=='object'||Array.isArray(b))return reject(400,'Send a JSON object.');
   if(Object.keys(b).some(k=>sensitive.test(k)))return reject(400,'Do not submit identity images, biometric data, bank details or secrets here. Use the hosted provider flow.');
-  if(kind==='verification'&&action==='start'){
-   if(!identity(owner).connected)return reject(503,'Stripe Identity is not connected. Use verification support; do not upload identity documents to this app.');
-   if(b.consent!==true)return reject(400,'Read the provider information and consent before starting.');
-   if(!['passport','id_card','driving_license'].includes(b.documentType))return reject(400,'Choose a supported government document type.');
-   const current=one('SELECT * FROM seller_identity WHERE seller_id=?',owner);
-   let session;
-   if(current?.session_id&&['in_progress','unsuccessful'].includes(current.status)){
-    const response=await fetchProvider('https://api.stripe.com/v1/identity/verification_sessions/'+encodeURIComponent(current.session_id),{headers:{Authorization:'Bearer '+env.STRIPE_IDENTITY_SECRET_KEY},signal:AbortSignal.timeout(15000)});if(!response.ok)return reject(502,'Could not resume the provider session. Ask verification support for help.');session=await response.json();
-   }else{
-    if(current?.status==='verified'&&!(env.NODE_ENV==='production'&&!current.livemode))return reject(409,'This account is already verified. Request reverification through support when details change.');
-    const params=new URLSearchParams({type:'document','options[document][require_matching_selfie]':'true','options[document][require_live_capture]':'true','options[document][allowed_types][0]':b.documentType,'client_reference_id':owner,return_url:(env.PUBLIC_ORIGIN||'http://127.0.0.1:4287')+'/dealer/dashboard?seller=verification'});
-    session=await providerSession(params,`seller-identity-${owner}-${current?.updated_at||'first'}`);
-   }
-   if(!session?.id||!/^https:\/\/verify\.stripe\.com\//.test(session.url||''))return reject(502,'The provider did not return a valid hosted verification link.');
-   db.prepare("INSERT INTO seller_identity(seller_id,session_id,status,updated_at,livemode) VALUES(?,?,'in_progress',?,?) ON CONFLICT(seller_id) DO UPDATE SET session_id=excluded.session_id,status='in_progress',reason='',updated_at=excluded.updated_at,livemode=excluded.livemode").run(owner,session.id,now(),session.livemode?1:0);
-   log(user,'identity.start','identity',owner,{provider:'stripe_identity',consent:true,noticeVersion:'identity_notice_v1'});return reply(200,{url:session.url,testMode:!session.livemode});
-  }
+  if(kind==='verification'&&action==='start'){try{return reply(200,await startHostedIdentity(user,b));}catch(e){return reject(e.status||502,e.message);}}
   if(kind==='sessions'&&recordId&&action==='revoke'){
    const current=one('SELECT rowid id,csrf_token FROM sessions WHERE rowid=? AND user_id=?',Number(recordId),owner);if(!current)return reject(404,'Session not found.');
    if(current.csrf_token===user.csrf_token)return reject(409,'Use Sign out to end your current session.');
@@ -128,6 +134,8 @@ export function createSellerOperations({db,send,fail,body,requireCsrf,adminLog,f
   if(JSON.stringify(value).length>50000)return reject(400,'Record is too large.');
   for(const k of ['amount','requestedAmount','quantity','threshold','budget','discountPercent'])if(value[k]!==undefined&&value[k]!==''&&(!Number.isFinite(Number(value[k]))||Number(value[k])<0||k==='discountPercent'&&Number(value[k])>100))return reject(400,'Enter valid non-negative amounts, quantities and percentages.');
   for(const k of ['quantity','threshold'])if(value[k]!==undefined&&value[k]!==''&&!Number.isInteger(Number(value[k])))return reject(400,'Stock quantities and thresholds must be whole numbers.');
+  if(kind==='orders'&&previous.buyerId&&value.buyerId!==previous.buyerId)return reject(409,'A linked buyer cannot be reassigned. Contact support to correct this order.');
+  if(kind==='orders'&&value.buyerId&&!one('SELECT id FROM enquiries WHERE buyer_id=? AND dealer_id=?',value.buyerId,owner))return reject(400,'Choose a buyer account that has contacted your store.');
   if(kind==='blocks'&&(!value.buyerId||!one('SELECT id FROM enquiries WHERE buyer_id=? AND dealer_id=?',value.buyerId,owner)))return reject(400,'Choose a buyer who has contacted your seller account.');
   if(value.currency&&!['GHS','USD'].includes(value.currency))return reject(400,'Choose GHS or USD.');
   if(kind==='stock'&&(value.quantity===''||value.quantity===undefined||value.quantity===null))return reject(400,'Enter the available stock quantity.');
@@ -162,5 +170,8 @@ export function createSellerOperations({db,send,fail,body,requireCsrf,adminLog,f
   if(kind==='stock'&&value.listingId&&Number(value.quantity)===0)db.prepare("UPDATE vehicles SET status='paused',updated_at=? WHERE id=? AND dealer_id=? AND status='active'").run(now(),value.listingId,owner);
   log(user,action|| (current?'update':'create'),kind,key,{name,status});return reply(current?200:201,{item:result});
  }
- return Object.assign(handler,{isBlocked,identity,publicStore:owner=>{const item=rows(owner,'store').find(r=>r.status==='published'&&!r.archived_at);return item?Object.fromEntries(fields.store.map(k=>[k,item[k]??''])):{};},isVacation:owner=>rows(owner,'store').some(r=>!r.archived_at&&String(r.vacationMode)==='true')});
+ return Object.assign(handler,{isBlocked,identity,startHostedIdentity,publicStore:owner=>{const item=rows(owner,'store').find(r=>r.status==='published'&&!r.archived_at);return item?Object.fromEntries(fields.store.map(k=>[k,item[k]??''])):{};},isVacation:owner=>rows(owner,'store').some(r=>!r.archived_at&&String(r.vacationMode)==='true')});
 }
+
+
+
