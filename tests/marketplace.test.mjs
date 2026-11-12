@@ -1,3 +1,4 @@
+import {listingFee} from '../listing-billing.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -139,7 +140,7 @@ test('marketplace API supports safe buyer, dealer and admin flows', async t => {
   const rejected=await request(`/api/admin/vehicles/${rejectedSubmission.data.id}/reject`,{method:'POST',cookie:admin.cookie,csrf:admin.data.csrfToken});assert.equal(rejected.response.status,200);
   assert.match((await request('/api/notifications',{cookie:dealer.cookie})).data.items[0].body,/needs changes/i);
   const unpaid=await request(`/api/admin/vehicles/${submitted.data.id}/approve`,{method:'POST',cookie:admin.cookie,csrf:admin.data.csrfToken});assert.equal(unpaid.response.status,402);
-  const recordTestFee=vehicleId=>{const fixture=new DatabaseSync(join(temp,'test.sqlite'));const v=fixture.prepare('SELECT dealer_id FROM vehicles WHERE id=?').get(vehicleId);fixture.prepare("INSERT INTO listing_fee_payments(reference,seller_id,vehicle_id,amount_minor,currency,status,created_at) VALUES(?,?,?,?,?,'paid',?)").run('fixture_'+vehicleId,v.dealer_id,vehicleId,5000,'GHS',new Date().toISOString());fixture.close();};
+  const recordTestFee=vehicleId=>{const fixture=new DatabaseSync(join(temp,'test.sqlite'));const v=fixture.prepare('SELECT dealer_id,price_minor,currency FROM vehicles WHERE id=?').get(vehicleId);fixture.prepare("INSERT INTO listing_fee_payments(reference,seller_id,vehicle_id,amount_minor,currency,status,created_at) VALUES(?,?,?,?,?,'paid',?)").run('fixture_'+vehicleId,v.dealer_id,vehicleId,listingFee(v.price_minor,v.currency),'GHS',new Date().toISOString());fixture.close();};
   recordTestFee(submitted.data.id);
   const approved=await request(`/api/admin/vehicles/${submitted.data.id}/approve`,{method:'POST',cookie:admin.cookie,csrf:admin.data.csrfToken});
   assert.equal(approved.response.status,200);
