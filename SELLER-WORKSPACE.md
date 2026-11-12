@@ -1,3 +1,5 @@
+> Current model: sellers pay Auto Connect to publish listings. Buyers arrange physical purchases and payment directly with sellers. Buyer checkout, carts and payment methods, and seller wallets/payouts are removed. Earlier descriptions of those features below are historical. See [BUSINESS-MODEL.md](BUSINESS-MODEL.md) for the current fee-only implementation and pending owner configuration.
+
 # Seller workspace
 
 Open `/dealer/dashboard` with a private-seller or dealership account. The Apple-inspired seller console uses the same system typography, blue/black palette, focus management, responsive navigation and accessibility preferences as administration.

@@ -1,3 +1,5 @@
+> Current model: sellers pay Auto Connect to publish listings. Buyers arrange physical purchases and payment directly with sellers. Buyer checkout, carts and payment methods, and seller wallets/payouts are removed. Earlier descriptions of those features below are historical. See [BUSINESS-MODEL.md](BUSINESS-MODEL.md) for the current fee-only implementation and pending owner configuration.
+
 # Auto Connect administration
 
 Open `/admin`. Administrators are provisioned with `APEX_ADMIN_EMAIL` and `APEX_ADMIN_PASSWORD`; public registration never creates an administrator. Keep these values in server environment variables, never in the repository.

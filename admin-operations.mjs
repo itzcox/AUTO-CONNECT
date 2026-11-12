@@ -28,7 +28,7 @@ export function createAdminOperations({db,send,fail,body,requireCsrf,adminLog}) 
     const from=begin.toISOString(),to=finish.toISOString(),previous=new Date(+begin-(finish-begin)).toISOString();
     const inRange='created_at>=? AND created_at<=?';
     const current=n('users',inRange,from,to), prior=n('users','created_at>=? AND created_at<?',previous,from);
-    const revenue=all(`SELECT currency,sum(amount_minor)/100 amount FROM payments WHERE status IN ('paid','succeeded','completed') AND ${inRange} GROUP BY currency`,from,to);
+    const revenue=all(`SELECT currency,sum(amount_minor)/100 amount FROM listing_fee_payments WHERE status='paid' AND livemode=1 AND ${inRange} GROUP BY currency`,from,to);
     const daily=all(`SELECT substr(created_at,1,10) day,count(*) count FROM users WHERE ${inRange} GROUP BY day ORDER BY day`,from,to);
     const views=n('vehicle_views','viewed_at>=? AND viewed_at<=?',from,to),enquiries=n('enquiries',inRange,from,to);
     const active=n('users',`id IN (SELECT user_id FROM sessions WHERE created_at>=? AND created_at<=?) AND status='active'`,from,to);
@@ -81,6 +81,7 @@ export function createAdminOperations({db,send,fail,body,requireCsrf,adminLog}) 
     const reject=(status,message)=>{fail(res,status,message);return true;};
     if(!user||user.role!=='admin')return reject(403,'Administrator access is required.');
     const [,module='overview',recordId,action]=url.pathname.slice('/api/admin/operations'.length).split('/');
+    if(['plans','subscriptions','invoices','payments','discounts'].includes(module)){send(res,410,{error:'Auto Connect collects seller listing fees only. Open Seller listing fees.'});return true;}
     if(!['GET','POST','PATCH'].includes(req.method))return reject(405,'Method not allowed.');
     const verb=req.method==='GET'?'view':action==='export'?'export':req.method==='POST'&&!recordId?'create':'edit';
     if(!permitted(user,module,verb))return reject(403,`Your role cannot ${verb} ${module}.`);

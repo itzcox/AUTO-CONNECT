@@ -51,3 +51,7 @@ Open /admin with a server-provisioned administrator account. The operations work
 ## Seller workspace
 
 The seller console uses the same Apple-inspired design as administration. It includes private setup, inventory/drafts, store publication, order/case records, messages, secure identity-provider handoff, performance and support. See [SELLER-WORKSPACE.md](SELLER-WORKSPACE.md) for provider setup, verification rules, tests and the services still required for live trading.
+
+## Seller-funded advertising
+
+The current business model is seller-paid listing publication. Buyers contact sellers and arrange physical purchases directly; there is no buyer checkout or seller payout wallet. See [BUSINESS-MODEL.md](BUSINESS-MODEL.md) for publishing fees, payment verification and configuration still required.

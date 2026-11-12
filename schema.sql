@@ -314,3 +314,12 @@ CREATE INDEX IF NOT EXISTS idx_enquiries_dealer_status ON enquiries(dealer_id,st
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id,created_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status,created_at DESC);
+
+-- Seller advertising fees; never vehicle purchase payments.
+CREATE TABLE IF NOT EXISTS listing_fee_payments (
+ reference TEXT PRIMARY KEY, seller_id TEXT NOT NULL REFERENCES users(id),
+ vehicle_id TEXT NOT NULL REFERENCES vehicles(id), amount_minor INTEGER NOT NULL,
+ currency TEXT NOT NULL, status TEXT NOT NULL, livemode INTEGER NOT NULL DEFAULT 0,
+ checkout_url TEXT, created_at TEXT NOT NULL, paid_at TEXT
+);
+CREATE INDEX IF NOT EXISTS fee_vehicle ON listing_fee_payments(vehicle_id,status);

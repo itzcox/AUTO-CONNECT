@@ -14,6 +14,7 @@ export function createBuyerOperations({db,send,fail,body,requireCsrf,identitySer
   const reply=(status,data)=>{send(res,status,data);return true;},reject=(status,error,fields)=>reply(status,{error,fields});
   if(!user||user.role!=='buyer')return reject(403,'Sign in with your buyer account.');
   const [,kind='home',id,action]=url.pathname.slice('/api/buyer/workspace'.length).split('/');
+  if(['payments','cart'].includes(kind))return reject(410,'Auto Connect is a listing service. Buyers arrange purchases directly with sellers.');
   const owner=user.id,ownOrders=orders(owner);
   const verification=all("SELECT * FROM operations_records WHERE kind='privacy' AND archived_at IS NULL").map(r=>({...JSON.parse(r.payload_json),status:r.status})).find(r=>r.userId===owner&&r.type==='verification'&&r.status==='verification_required');
   if(req.method==='GET'){

@@ -1,3 +1,5 @@
+> Current model: sellers pay Auto Connect to publish listings. Buyers arrange physical purchases and payment directly with sellers. Buyer checkout, carts and payment methods, and seller wallets/payouts are removed. Earlier descriptions of those features below are historical. See [BUSINESS-MODEL.md](BUSINESS-MODEL.md) for the current fee-only implementation and pending owner configuration.
+
 # Buyer workspace
 
 The buyer workspace is available at `/account`, with Home, Orders, Saved items, Messages and Account as the five main destinations. Help is available on every screen. It shares the seller/admin blue and black system, native focus-managed dialogs, immediate button feedback and responsive navigation.
