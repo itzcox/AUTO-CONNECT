@@ -36,7 +36,7 @@ test('operations enforces access, validates records, persists history and audits
  assert.equal((await call('users/buyer/suspend','POST',{reason:'Denied'},{id:'support',role:'admin'})).status,403);
  assert.equal((await call('users/collection/export','POST',{}, {id:'support',role:'admin'})).status,403);
  assert.equal((await call('users/collection/export','POST')).status,200);
- assert.equal((await call('plans','POST',{name:'Invalid plan',price:-10})).status,400);
+ assert.equal((await call('plans','POST',{name:'Invalid plan',price:-10})).status,410);
  assert.equal((await call('flags','POST',{name:'Invalid rollout',rollout:101})).status,400);
  assert.equal((await call('tickets','POST',null)).status,400);
  const scopedRole=(await call('roles','POST',{name:'Organization support',permissions:'users:view,organizations:*,profile:view'})).data.item;

@@ -1,3 +1,4 @@
+import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -137,6 +138,9 @@ test('marketplace API supports safe buyer, dealer and admin flows', async t => {
   assert.match((await request('/api/notifications',{cookie:dealer.cookie})).data.items[0].body,/dealer profile has been approved/i);
   const rejected=await request(`/api/admin/vehicles/${rejectedSubmission.data.id}/reject`,{method:'POST',cookie:admin.cookie,csrf:admin.data.csrfToken});assert.equal(rejected.response.status,200);
   assert.match((await request('/api/notifications',{cookie:dealer.cookie})).data.items[0].body,/needs changes/i);
+  const unpaid=await request(`/api/admin/vehicles/${submitted.data.id}/approve`,{method:'POST',cookie:admin.cookie,csrf:admin.data.csrfToken});assert.equal(unpaid.response.status,402);
+  const recordTestFee=vehicleId=>{const fixture=new DatabaseSync(join(temp,'test.sqlite'));const v=fixture.prepare('SELECT dealer_id FROM vehicles WHERE id=?').get(vehicleId);fixture.prepare("INSERT INTO listing_fee_payments(reference,seller_id,vehicle_id,amount_minor,currency,status,created_at) VALUES(?,?,?,?,?,'paid',?)").run('fixture_'+vehicleId,v.dealer_id,vehicleId,5000,'GHS',new Date().toISOString());fixture.close();};
+  recordTestFee(submitted.data.id);
   const approved=await request(`/api/admin/vehicles/${submitted.data.id}/approve`,{method:'POST',cookie:admin.cookie,csrf:admin.data.csrfToken});
   assert.equal(approved.response.status,200);
   assert.equal((await request(mediaUrl)).response.status,200);
@@ -158,6 +162,7 @@ test('marketplace API supports safe buyer, dealer and admin flows', async t => {
   for(let i=0;i<12;i++){
     const pageVehicle=await request('/api/dealer/vehicles',{method:'POST',cookie:dealer.cookie,csrf:dealer.csrf,body:{make:'Volvo',model:`V${70+i}`,year:2020+i%5,price:420000+i*1000,mileage:20000+i*100,city:'Accra',images:[{type:'image/png',data:testPng}]}});
     assert.equal(pageVehicle.response.status,201);
+    recordTestFee(pageVehicle.data.id);
     const pageApproved=await request(`/api/admin/vehicles/${pageVehicle.data.id}/approve`,{method:'POST',cookie:admin.cookie,csrf:admin.data.csrfToken});assert.equal(pageApproved.response.status,200);
   }
   const firstPage=await request('/api/listings?make=Volvo&minPrice=400000&maxPrice=450000&page=1');assert.equal(firstPage.data.total,13);assert.equal(firstPage.data.pages,2);assert.equal(firstPage.data.items.length,12);
