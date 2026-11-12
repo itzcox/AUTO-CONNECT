@@ -1,3 +1,4 @@
+import {DatabaseSync} from 'node:sqlite';
 import {test,expect} from '@playwright/test';
 
 const suffix=Date.now().toString(36);
@@ -123,6 +124,9 @@ test('dealer listing, photos, admin approval, buyer conversation and report mode
     await dealer.getByRole('button',{name:'Submit for approval'}).click();
     await expect(dealer.getByText(`${model}`,{exact:false}).first()).toBeVisible();
 
+    await expect(dealer.getByRole('button',{name:'Submit for approval',exact:true})).toHaveCount(0);
+    // Isolated provider-success fixture: real payment collection is tested with a mocked provider in listing-billing.test.mjs.
+    const fixture=new DatabaseSync(process.env.DATABASE_PATH);for(const v of fixture.prepare("SELECT id,dealer_id FROM vehicles WHERE status='pending'").all())fixture.prepare("INSERT OR IGNORE INTO listing_fee_payments(reference,seller_id,vehicle_id,amount_minor,currency,status,created_at) VALUES(?,?,?,?,?,'paid',?)").run('fixture_'+v.id,v.dealer_id,v.id,5000,'GHS',new Date().toISOString());fixture.close();
     await admin.goto('/admin');
     await admin.getByLabel('Email address').fill('qa-admin@example.test');
     await admin.getByLabel('Password').fill('QA-Only-Admin-2026-MotorMarket');
@@ -210,4 +214,5 @@ test('private seller can save and resume a vehicle draft after reload',async({pa
   await expect(page.getByLabel('Manufacturer')).toHaveValue('Honda');
   await expect(page.getByLabel('Model')).toHaveValue('Civic Draft QA');
 });
+
 
