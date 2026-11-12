@@ -12,15 +12,15 @@ export function createListingBilling({db,send,body,requireCsrf,adminLog,env=proc
   const row=one('SELECT * FROM listing_fee_payments WHERE reference=?',reference);if(!row)return false;
   const response=await fetchProvider('https://api.paystack.co/transaction/verify/'+encodeURIComponent(reference),{headers:{Authorization:'Bearer '+env.PAYSTACK_SECRET_KEY},signal:AbortSignal.timeout(15000)});const result=await response.json(),d=result.data;
   if(!response.ok||!result.status||d?.reference!==reference||d.status!=='success'||d.amount!==row.amount_minor||d.currency!==row.currency||env.NODE_ENV==='production'&&d.domain!=='live')return false;
-  if(row.status!=='paid'){db.prepare("UPDATE listing_fee_payments SET status='paid',livemode=?,paid_at=? WHERE reference=? AND status!='paid'").run(d.domain==='live'?1:0,new Date().toISOString(),reference);adminLog({id:row.seller_id},'listing.fee.paid','vehicle',row.vehicle_id,{reference,amount:row.amount_minor,currency:row.currency});}return true;
+  if(row.status!=='paid'){const changed=db.prepare("UPDATE listing_fee_payments SET status='paid',livemode=?,paid_at=? WHERE reference=? AND status!='paid'").run(d.domain==='live'?1:0,new Date().toISOString(),reference);if(changed.changes)adminLog({id:row.seller_id},'listing.fee.paid','vehicle',row.vehicle_id,{reference,amount:row.amount_minor,currency:row.currency});}return true;
  }
  const handler=async(req,res,url,user)=>{
   if(!url.pathname.startsWith('/api/listing-billing'))return false;
   const reply=(status,data)=>{send(res,status,data);return true;},fail=(status,error)=>reply(status,{error});
   if(url.pathname==='/api/listing-billing/webhook'&&req.method==='POST'){
-   if(!connected)return fail(503,'Listing payment service is not configured.');let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>1000000)return fail(413,'Event too large.');}
+   if(!connected)return fail(503,'Listing payment service is not configured.');const chunks=[];let size=0;for await(const chunk of req){const bytes=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=bytes.length;if(size>1000000)return fail(413,'Event too large.');chunks.push(bytes);}const raw=Buffer.concat(chunks);
    const signature=String(req.headers['x-paystack-signature']||''),expected=createHmac('sha512',env.PAYSTACK_SECRET_KEY).update(raw).digest('hex');if(!/^[a-f0-9]{128}$/i.test(signature)||!timingSafeEqual(Buffer.from(signature,'hex'),Buffer.from(expected,'hex')))return fail(400,'Invalid payment signature.');
-   let event;try{event=JSON.parse(raw);}catch{return fail(400,'Invalid event.');}if(event.event==='charge.success')await verify(String(event.data?.reference||''));return reply(200,{received:true});
+   let event;try{event=JSON.parse(raw.toString('utf8'));}catch{return fail(400,'Invalid event.');}if(event.event==='charge.success')await verify(String(event.data?.reference||''));return reply(200,{received:true});
   }
   if(!user||!['dealer','admin'].includes(user.role))return fail(403,'Listing fees are for seller accounts only.');
   if(req.method==='GET'){

@@ -1,3 +1,4 @@
+import {createPaymentPreparation} from './payment-preparation.mjs';
 import {createListingBilling} from './listing-billing.mjs';
 import {createBuyerOperations} from './buyer-operations.mjs';
 import {createSellerOperations} from './seller-operations.mjs';
@@ -237,9 +238,11 @@ function rateLimit(req,res) {
 const listingBilling=createListingBilling({db,send,body,requireCsrf,adminLog});
 const adminOperations=createAdminOperations({db,send,fail,body,requireCsrf,adminLog});
 const sellerOperations=createSellerOperations({db,send,fail,body,requireCsrf,adminLog});
+const paymentPreparation=createPaymentPreparation({db,send,body,requireCsrf,adminLog});
 const buyerOperations=createBuyerOperations({db,send,fail,body,requireCsrf,identityService:sellerOperations,adminLog});
 async function api(req,res,url) {
   const p=url.pathname; const method=req.method; const user=session(req);
+  if(await paymentPreparation(req,res,url,user))return;
   if(await listingBilling(req,res,url,user))return;
   if(await adminOperations(req,res,url,user))return;
   if(await sellerOperations(req,res,url,user))return;
