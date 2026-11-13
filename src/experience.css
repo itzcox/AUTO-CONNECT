@@ -45,3 +45,27 @@
 @media(prefers-reduced-motion:reduce) {
  .ac-loading::before { animation:none; border-color:#79afff; }
 }
+/* Workspace finish: deliberate hierarchy and tactile controls, without scroll motion. */
+.ac-admin { font-family:"Onest",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --ac-bg:#0b0f14; --ac-panel:#131b27; --ac-elevated:#192435; }
+.ac-sidebar { background:#0e151f; }
+.ac-sidebar nav button { border-radius:8px; margin-block:3px; padding-block:12px; }
+.ac-sidebar nav button.active,.bc-nav.selected { background:#223550; color:#edf5ff; }
+.ac-workspace-brand>span { border-radius:10px; background:#79afff; color:#0b0f14; }
+.ac-topbar { background:#0e151ff2; }
+.ac-main { padding-top:32px; }
+.ac-page-intro h1,.ac-section-intro h1 { font-family:"Onest",sans-serif; font-size:clamp(28px,2.6vw,38px); font-weight:500; line-height:1.18; }
+.ac-page-intro p,.ac-section-intro p { font-size:14px; line-height:1.7; color:#a8b4c5; }
+.ac-metric { border-radius:12px; }
+.ac-primary { color:#0b0f14; background:#79afff; border-radius:8px; font-weight:600; }
+.ac-quiet { border-radius:8px; }
+.ac-primary,.ac-quiet,.ac-danger,.ac-sidebar nav button,.bc-nav { transition:background 150ms ease,color 150ms ease,transform 150ms cubic-bezier(.22,1,.36,1); }
+.ac-primary:active,.ac-quiet:active,.ac-danger:active { transform:scale(.985); }
+.ac-table-panel tbody tr:hover { background:#79afff08; }
+.ac-table-panel thead { background:#ffffff03; }
+.ac-form input:focus,.ac-form textarea:focus,.ac-form select:focus { border-color:#79afff; }
+.ac-dialog { border-radius:16px; background:#131b27; }
+.ac-dialog::backdrop { background:#02070cc9; backdrop-filter:blur(5px); }
+.bc-feature { background:#162741; border-color:#79afff24; }
+.bc-avatar,.ac-avatar { background:#243a58; }
+@media(hover:hover) and (pointer:fine) { .ac-primary:hover,.ac-quiet:hover { transform:translateY(-1px); } }
+@media(prefers-reduced-motion:reduce) { .ac-primary,.ac-quiet,.ac-danger,.ac-sidebar nav button,.bc-nav { transition:none; transform:none!important; } }
