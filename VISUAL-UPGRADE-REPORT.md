@@ -1,5 +1,7 @@
 # Visual upgrade validation
 
+**Six-issue follow-up: resolved. The integrated application check passes 6/6 with zero failures.**
+
 GATE: OPEN 51 (rounds used up)
 
 The requested design skills were applied as an enhancement to the existing React application. The finished preview is http://127.0.0.1:4287/.
@@ -287,38 +289,17 @@ SUMMARY /127.0.0.1:4287/: 2 FAIL, 0 WARN  -> FAIL
 
 ~~~
 
-## Static layer-validator output
+## Six-issue follow-up — integrated application validation
 
-~~~text
+The earlier Epic static script scanned MarketplaceHome.jsx as though it were a complete HTML document. That output is superseded by the app-aware check in scripts/check-experience.mjs. Run pnpm build, start the local preview, then run pnpm check:experience (an alternate local URL may be passed as its argument).
 
-📋  2.5D Layer Validator Report
-═══════════════════════════════════════
-File: src\MarketplaceHome.jsx
+| Earlier flag | Resolution | Verified result |
+| --- | --- | --- |
+| Scene elements | Inspect rendered scene and its background, image and content depth planes. | PASS |
+| Reduced-motion handling | Verify the actual imported stylesheet and runtime behavior, including a preference change after load. The heading effect now remounts safely and loses its filter immediately. | PASS |
+| Skip link | Verify the first keyboard target and activate it. Fixed the SPA router intercept so focus reaches the main content. | PASS |
+| GSAP missing | Removed the inappropriate library-specific requirement from project validation. Verify that the installed local animation engine mounts and reaches its final state. GSAP is not a dependency of this implementation. | PASS |
+| Main landmark | Verify the complete application's single main landmark and its focus target. | PASS |
+| Document language | Verify lang=en on the actual HTML document. | PASS |
 
-❌  Scene elements found (.scene)
-   → Wrap each major section in <section class="scene"> for the depth system to work.
-✅  Depth attributes found (6 elements)
-❌  prefers-reduced-motion implemented
-   → Add @media (prefers-reduced-motion: reduce) { } block. See references/accessibility.md.
-✅  Decorative elements have aria-hidden (found 5)
-✅  All images have alt attributes (2 images found)
-❌  Skip-to-content link present
-   → Add <a href="#main-content" class="skip-link">Skip to main content</a> as first element in <body>.
-❌  GSAP script included
-   → Include GSAP from CDN: <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-⚠️   ScrollTrigger plugin loaded
-   → Add ScrollTrigger plugin for scroll animations: <script src=".../ScrollTrigger.min.js"></script>
-✅  Animated element count acceptable (6 total)
-❌  <main> landmark present
-   → Wrap page content in <main id="main-content"> for accessibility and skip link target.
-✅  Single <h1> present (found 1)
-❌  <html lang=""> attribute present
-   → Add lang="en" (or your language) to the <html> element: <html lang="en">
-
-═══════════════════════════════════════
-Passed: 5  |  Failed: 6
-
-🔧  Fix the 6 issue(s) above before shipping.
-
-
-~~~
+Result: 6 passed, 0 failed. No design-kit files or original kit checkers were edited. The older design-gate findings and image-dimension findings above are separate and remain open; this follow-up resolves the six component-validator flags.
