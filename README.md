@@ -1,4 +1,4 @@
-# Motor Market marketplace prototype
+# Auto Connect marketplace prototype
 
 A Ghana-first automotive marketplace prototype with responsive vehicle discovery, combined search, buyer and dealer accounts, local listing photo galleries, private admin review, comparisons, in-app enquiries and an illustrative shipping estimate.
 

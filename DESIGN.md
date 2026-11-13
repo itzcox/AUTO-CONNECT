@@ -24,3 +24,7 @@ All account areas use WorkspaceNavigation for the phone drawer: background dimmi
 Shared account refinements live in src/experience.css. Keep focus visible, preserve meaningful status text, and pair errors with a recovery action. Account section descriptions explain the current task. Ignore stale account loads after navigation. Reduced-motion mode removes movement while keeping loading status visible.
 
 Validated at phone, tablet and desktop sizes using real rendered pages. Production build, seven application tests and three end-to-end journeys pass. Payment collection and actual provider refunds remain disconnected.
+
+November 2026 visual upgrade: the public marketplace uses a photography-led split hero, one pointer-responsive seller statement and live listing/comparison content. The owner retains blue and black; updated navy surfaces and locally hosted Onest unify the public and account areas. Editorial images are compressed WebP stand-ins. Fonts include their SIL OFL licenses. Buyer/admin bundles load only when needed. Motion modules are locally bundled/served; no external animation CDN is required, and reduced-motion/touch modes retain complete content.
+
+Task-oriented account workspaces keep stable layout and controls. Cinematic treatments are concentrated on the public marketplace. Full screen section guidance applies to desktop storytelling, while phone sections grow to accommodate readable content and controls. Prototype notices and unconnected-provider information stay visible even where marketing-oriented checks prefer to remove them.
