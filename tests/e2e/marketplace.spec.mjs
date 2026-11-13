@@ -22,7 +22,7 @@ async function registerBuyer(page,email=buyerEmail){
 test('guest discovery, combined filters, comparison, buyer registration and sign out',async({page})=>{
   const pageErrors=[];page.on('pageerror',error=>pageErrors.push(error.message));
   await page.goto('/');
-  await expect(page.getByRole('heading',{name:/Good cars/})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/Cars for your/})).toBeVisible();
   await page.getByPlaceholder('Make, model or location').fill('Porsche');
   await page.getByRole('button',{name:'Search',exact:true}).click();
   await expect(page).toHaveURL(/\/browse\?q=Porsche/);
@@ -72,6 +72,17 @@ test('guest discovery, combined filters, comparison, buyer registration and sign
   await page.setViewportSize({width:1440,height:900});
 
   await registerBuyer(page);
+  await page.setViewportSize({width:390,height:844});
+  const menu=page.getByRole('button',{name:'Toggle navigation',exact:true});
+  await menu.click();
+  const drawer=page.getByRole('complementary',{name:'Buyer navigation',exact:true});
+  await expect(drawer.getByRole('button',{name:'Close navigation',exact:true})).toBeFocused();
+  await drawer.getByRole('button',{name:'Close navigation',exact:true}).press('Shift+Tab');
+  await expect(drawer.getByRole('button',{name:'Sign out',exact:true})).toBeFocused();
+  await drawer.getByRole('button',{name:'Sign out',exact:true}).press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded','false');
+  await page.setViewportSize({width:1440,height:900});
   await page.getByRole('button',{name:'Sign out'}).click();
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('link',{name:'Sign in'}).first()).toBeVisible();
@@ -217,3 +228,17 @@ test('private seller can save and resume a vehicle draft after reload',async({pa
 });
 
 
+
+ test('marketplace imagery and content remain available with reduced motion',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/');
+ await expect(page.getByRole('heading',{name:/Cars for your/})).toBeVisible();
+ const photo=page.getByRole('img',{name:'Black Porsche driving along an open road'});
+ await expect(photo).toBeVisible();
+ await expect.poll(()=>photo.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+ expect(await page.locator('.mk-hero').evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length)).toBe(0);
+ await page.getByRole('link',{name:'SUVs',exact:true}).click();
+ await expect(page).toHaveURL(/bodyType=SUV/);
+ await expect(page.getByRole('combobox',{name:'Body type',exact:true})).toHaveValue('SUV');
+});
