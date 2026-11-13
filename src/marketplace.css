@@ -273,3 +273,4 @@ img[src$="audi-rs6.webp"] { object-position:center 75%; }
  .mk-hero-media { height:340px; min-height:0; }
  .mk-hero-media>img { object-position:center 60%; }
 }
+@media(prefers-reduced-motion:reduce) { #seller-heading { filter:none!important; } }

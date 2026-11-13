@@ -11,11 +11,23 @@ const name=c=>`${c.year} ${c.make} ${c.model}`;
 export default function MarketplaceHome({cars,busy,onSearch,renderCar,importSection,user}) {
  const statement=useRef(null);
  useEffect(()=>{
-  let disposed=false,moments;
+  let disposed=false,moments,generation=0;
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const coarse=window.matchMedia('(pointer: coarse)');
   import('../public/assets/taste/motion/motion.js').then(m=>{if(!disposed)m.refresh();}).catch(()=>{});
-  const url=new URL('/assets/taste/moments/moments.js',window.location.origin).href;
-  import(/* @vite-ignore */ url).then(m=>{if(!disposed){moments=m;m.mount(statement.current);}}).catch(()=>{});
-  return()=>{disposed=true;moments?.unmountAll(document);};
+  const mountHeading=async()=>{
+   const version=++generation;
+   const url=new URL('/assets/taste/moments/moments.js',window.location.origin).href;
+   try {
+    const m=await import(/* @vite-ignore */ url);
+    if(disposed||version!==generation)return;
+    moments=m;m.unmountAll(document);
+    if(statement.current){delete statement.current.dataset.momentStill;await m.mount(statement.current);}
+   }catch{}
+  };
+  mountHeading();
+  reduced.addEventListener('change',mountHeading);coarse.addEventListener('change',mountHeading);
+  return()=>{disposed=true;generation++;reduced.removeEventListener('change',mountHeading);coarse.removeEventListener('change',mountHeading);moments?.unmountAll(document);};
  },[]);
  const compare=cars.slice(0,2);
  return <>
