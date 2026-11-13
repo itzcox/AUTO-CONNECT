@@ -14,3 +14,13 @@ The seller workspace follows this same system. Wallet and verification screens m
 The buyer surface keeps five primary destinations: Home, Orders, Saved items, Messages and Account. Put subordinate settings inside Account and keep Help visible. One main action sits at the top right of a screen or form. Do not add a competing creation action to empty-state cards. Longer address forms end with a review step. Optional buyer identity checks must have a specific administrative request and reason; do not make identity a permanent onboarding requirement.
 
 Current business-model decision: Auto Connect charges sellers for listing publication only. Buyers never pay Auto Connect for physical purchases. Remove buyer checkout, cart payment and payment-method navigation, and seller wallets/payouts. Seller and admin financial surfaces show publication fees paid to Auto Connect. Draft preparation stays free; paid publication still needs review. No amount, recurring period or provider should be activated without owner-approved configuration.
+
+## Shared refinement — November 2026
+
+Public branding consistently reads Auto Connect. Preserve the existing public typefaces; the font detector advisory is an intentional incumbent-design choice.
+
+All account areas use WorkspaceNavigation for the phone drawer: background dimming, scroll containment, Escape dismissal, a visible close control, a contained keyboard sequence and return to the opening control. Desktop keeps persistent navigation. Navigation targets and principal controls are at least 44px tall; mobile form text is 16px to avoid browser zoom. Dense desktop table actions retain a 36px minimum and expand to 44px on small screens.
+
+Shared account refinements live in src/experience.css. Keep focus visible, preserve meaningful status text, and pair errors with a recovery action. Account section descriptions explain the current task. Ignore stale account loads after navigation. Reduced-motion mode removes movement while keeping loading status visible.
+
+Validated at phone, tablet and desktop sizes using real rendered pages. Production build, seven application tests and three end-to-end journeys pass. Payment collection and actual provider refunds remain disconnected.
