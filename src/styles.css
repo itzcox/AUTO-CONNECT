@@ -55,4 +55,4 @@ button:active, a.btn-primary:active, a.btn-secondary:active { transform: scale(.
 }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display:none; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } .vehicle-card, .vehicle-card__image, .btn-primary, .btn-secondary, .field, .featured-car { transition:none; } button:active, a.btn-primary:active, a.btn-secondary:active, .vehicle-card:hover, .vehicle-card:hover .vehicle-card__image { transform:none; } }

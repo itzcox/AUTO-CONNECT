@@ -1,0 +1,47 @@
+/* Shared interaction and legibility standards across all account workspaces. */
+.ac-admin { --ac-muted:#a8b3c2; }
+.ac-admin :focus-visible { outline:2px solid #79afff; outline-offset:3px; }
+.ac-admin input, .ac-admin textarea { caret-color:#79afff; }
+.ac-admin button:disabled { cursor:not-allowed; opacity:.5; }
+.ac-sidebar nav button { min-height:44px; font-size:13px; }
+.ac-sidebar-bottom small, .ac-admin-user small, .bc-side-bottom small { overflow-wrap:anywhere; }
+.ac-primary,.ac-quiet,.ac-danger,.ac-icon,.ac-icon-button { min-height:44px; }
+.ac-icon,.ac-icon-button { min-width:44px; }
+.ac-subnav button { min-height:44px; font-size:13px; }
+.ac-table-panel th { font-size:12px; letter-spacing:.02em; }
+.ac-table-panel td { font-size:13px; }
+.ac-table-panel td button { min-height:36px; font-size:12px; }
+.ac-form input:not([type=checkbox]):not([type=radio]), .ac-form select { min-height:44px; }
+.ac-form label { font-size:13px; }
+.ac-form p,.ac-provider-note p,.bc-paragraph { line-height:1.65; max-width:72ch; }
+.ac-main h1 { letter-spacing:-.03em; }
+.ac-notice,.ac-error { align-items:center; line-height:1.5; }
+.ac-notice button,.ac-error button { min-height:44px; flex-shrink:0; }
+.ac-loading { min-height:200px; display:flex; align-items:center; justify-content:center; gap:12px; color:#b8c9dd; }
+.ac-loading::before { content:''; width:18px; height:18px; border:2px solid #ffffff20; border-top-color:#79afff; border-radius:50%; animation:ac-wait 900ms linear infinite; }
+@keyframes ac-wait { to { transform:rotate(360deg); } }
+.ac-nav-close,.ac-nav-backdrop { display:none; }
+@media(max-width:900px) {
+ .ac-nav-backdrop { display:block; position:fixed; inset:0; z-index:29; background:#0009; cursor:default; }
+ .ac-nav-close { display:flex; align-items:center; justify-content:center; position:absolute; right:10px; top:10px; }
+ .ac-sidebar.open { width:min(304px,calc(100vw - 40px)); padding-top:66px; height:100dvh; overflow-y:auto; }
+ .ac-sidebar nav { min-height:120px; }
+ .ac-topbar { gap:8px; padding-inline:12px; }
+ .ac-breadcrumb { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+ .ac-table-panel td button { min-height:44px; }
+}
+@media(max-width:600px) {
+ .ac-main { padding:22px 16px; }
+ .ac-page-intro { gap:18px; }
+ .ac-page-intro h1 { font-size:28px; line-height:1.2; }
+ .ac-form { padding:18px; }
+ .ac-dialog { max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); }
+ .ac-context-row { flex-wrap:wrap; gap:14px; }
+ .ac-date-controls { flex-wrap:wrap; }
+ .ac-error,.ac-notice { flex-wrap:wrap; }
+ .bc-explore { display:none; }
+ .ac-admin input,.ac-admin select,.ac-admin textarea { font-size:16px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .ac-loading::before { animation:none; border-color:#79afff; }
+}
