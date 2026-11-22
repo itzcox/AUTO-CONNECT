@@ -13,3 +13,11 @@ data/
 *.zip
 .DS_Store
 Thumbs.db
+
+
+# Encrypted backups and temporary restore snapshots must never enter Git.
+*.enc
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+backups/

@@ -26,7 +26,7 @@ Vite proxies `/api` to the Node server on port 4173. Local records are stored in
 
 ## Prototype boundaries
 
-Sample vehicles, prices and photos are illustrative; they are not verified offers. Photo storage is local SQLite with browser resize and basic signature validation, not cloud storage or malware scanning. There is no payment, live chat, email/WhatsApp delivery, official customs calculation, carrier quote, vehicle history provider, inspection booking, dealer identity verification, profile logo/photo upload, video gallery, email recovery, production monitoring or backup workflow. Dealer profile approval is not identity or vehicle verification. Seller types are distinguished in the profile while both use the existing seller account role.
+Sample vehicles, prices and photos are illustrative; they are not verified offers. Photo storage is local SQLite with browser resize and basic signature validation, not cloud storage or malware scanning. There is no payment, live chat, email/WhatsApp delivery, official customs calculation, carrier quote, vehicle history provider, inspection booking, dealer identity verification, profile logo/photo upload, video gallery, email recovery or externally hosted monitoring. Dealer profile approval is not identity or vehicle verification. Seller types are distinguished in the profile while both use the existing seller account role.
 
 See [MARKETPLACE-AUDIT.md](MARKETPLACE-AUDIT.md), [SECURITY-AUDIT.md](SECURITY-AUDIT.md), and [ROADMAP.md](ROADMAP.md) for tested capability and launch gaps.
 
@@ -55,3 +55,10 @@ The seller console uses the same Apple-inspired design as administration. It inc
 ## Seller-funded advertising
 
 The current business model is seller-paid listing publication. Buyers contact sellers and arrange physical purchases directly; there is no buyer checkout or seller payout wallet. See [BUSINESS-MODEL.md](BUSINESS-MODEL.md) for publishing fees, payment verification and configuration still required.
+
+
+## Security implementation
+
+See [SECURITY-STRATEGY.md](SECURITY-STRATEGY.md) for the eight security controls, activation steps, deployment limits and recovery procedure. Account security is available at `/security` after signing in. Production requires a built frontend, an exact HTTPS `PUBLIC_ORIGIN`, `SECURITY_ENCRYPTION_KEY`, `RESEND_API_KEY` and `MAIL_FROM`. It enforces email verification before writes and administrator authenticator enrollment before privileged access. Configure the email provider and encryption key before switching an existing site to production.
+
+Run `pnpm security:backup` on the host after configuring independent `BACKUP_ENCRYPTION_KEY`, `BACKUP_DIRECTORY` and `DATABASE_PATH`. It creates an encrypted consistent snapshot and tests a restore to a temporary database. The daily systemd examples in `deploy/` must be installed by the hosting operator; they are not activated by committing them.
