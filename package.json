@@ -13,7 +13,8 @@
     "start": "node --env-file-if-exists=.env server.mjs",
     "test": "node --test",
     "test:e2e": "node tests/e2e/run.mjs",
-    "check:experience": "node scripts/check-experience.mjs"
+    "check:experience": "node scripts/check-experience.mjs",
+    "security:backup": "node --env-file-if-exists=.env scripts/scheduled-backup.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.70.0",

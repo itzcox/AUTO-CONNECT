@@ -1,0 +1,15 @@
+[Unit]
+Description=Auto Connect encrypted SQLite backup and restore check
+[Service]
+Type=oneshot
+User=auto-connect
+WorkingDirectory=/srv/auto-connect
+EnvironmentFile=/etc/auto-connect/backup.env
+ExecStart=/usr/bin/node scripts/scheduled-backup.mjs
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# VACUUM may need access to the source WAL/SHM files. Adapt these paths to the host.
+ReadWritePaths=/srv/auto-connect/data /var/backups/auto-connect

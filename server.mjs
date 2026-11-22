@@ -1,10 +1,11 @@
+import {createSecurity, createLimiter} from './security.mjs';
 import {createPaymentPreparation} from './payment-preparation.mjs';
 import {createListingBilling} from './listing-billing.mjs';
 import {createBuyerOperations} from './buyer-operations.mjs';
 import {createSellerOperations} from './seller-operations.mjs';
 import {createAdminOperations} from './admin-operations.mjs';
 import { createServer } from 'node:http';
-import { readFile, mkdir, stat } from 'node:fs/promises';
+import { readFile, mkdir, stat, chmod, realpath } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,15 +15,22 @@ import { DatabaseSync } from 'node:sqlite';
 
 const scrypt = promisify(scryptCb);
 const root = dirname(fileURLToPath(import.meta.url));
-let staticRoot = root;
+// Only compiled/public assets are web-readable, never the repository root.
+let staticRoot = join(root,'public');
 try { await stat(join(root,'dist','index.html')); staticRoot=join(root,'dist'); } catch {}
 const port = Number(process.env.PORT || 4173);
 const origin = process.env.PUBLIC_ORIGIN || 'http://127.0.0.1:5173';
 const trustProxy = process.env.TRUST_PROXY === 'true';
 const prod = process.env.NODE_ENV === 'production';
+if(prod) {
+  const publicUrl=new URL(origin);
+  if(publicUrl.protocol!=='https:'||publicUrl.origin!==origin)throw Error('Production PUBLIC_ORIGIN must be an exact HTTPS origin.');
+  if(staticRoot!==join(root,'dist'))throw Error('Build the frontend before starting production.');
+}
 const dataPath = resolve(root, process.env.DATABASE_PATH || './data/apex.sqlite');
-await mkdir(dirname(dataPath), { recursive: true });
+await mkdir(dirname(dataPath), { recursive: true, mode:0o700 });
 const db = new DatabaseSync(dataPath);
+await chmod(dataPath,0o600);
 db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
 db.exec(await readFile(join(root, 'schema.sql'), 'utf8'));
 if(!db.prepare('PRAGMA table_info(dealer_profiles)').all().some(column=>column.name==='phone'))db.exec("ALTER TABLE dealer_profiles ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
@@ -102,7 +110,6 @@ if (adminEmail && adminPassword) {
   }
 }
 
-const authAttempts = new Map();
 const mime = { '.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2' };
 const send = (res,status,payload,headers={}) => {
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers});
@@ -114,21 +121,21 @@ function cookies(req) {
 }
 function session(req) {
   const token=cookies(req).apex_session; if(!token) return null;
-  const row=db.prepare(`SELECT u.id,u.email,u.role,u.status,u.email_verified, s.csrf_token,s.expires_at
+  const row=db.prepare(`SELECT u.id,u.email,u.role,u.status,u.email_verified, s.csrf_token,s.expires_at,s.mfa_verified
     FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id_hash=?`).get(hash(token));
   if(!row || row.status!=='active' || Date.parse(row.expires_at)<Date.now()) return null;
   return row;
 }
-function setSession(res,userId) {
+function setSession(res,userId,mfaVerified=false) {
   const token=randomBytes(32).toString('base64url'); const csrf=randomBytes(24).toString('base64url');
   const expires=new Date(Date.now()+12*60*60*1000).toISOString();
-  db.prepare('INSERT INTO sessions(id_hash,user_id,csrf_token,expires_at) VALUES(?,?,?,?)').run(hash(token),userId,csrf,expires);
+  db.prepare('INSERT INTO sessions(id_hash,user_id,csrf_token,expires_at,mfa_verified) VALUES(?,?,?,?,?)').run(hash(token),userId,csrf,expires,mfaVerified?1:0);
   res.setHeader('Set-Cookie',`apex_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200${prod?' ; Secure':''}`.replace(' ; Secure','; Secure'));
   return csrf;
 }
 async function body(req) {
-  let data=''; for await (const chunk of req) { data+=chunk; if(data.length>4_500_000) throw Object.assign(new Error('Request is too large.'),{status:413}); }
-  try { return data ? JSON.parse(data) : {}; } catch { throw Object.assign(new Error('Request body must be valid JSON.'),{status:400}); }
+  let data=''; let bytes=0; for await (const chunk of req) { bytes+=Buffer.byteLength(chunk); data+=chunk; if(bytes>4_500_000) throw Object.assign(new Error('Request is too large.'),{status:413}); }
+  try { const parsed=data ? JSON.parse(data) : {}; if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error(); return parsed; } catch { throw Object.assign(new Error('Request body must be valid JSON.'),{status:400}); }
 }
 function requestOriginOK(req) {
   const incoming=req.headers.origin;
@@ -137,8 +144,8 @@ function requestOriginOK(req) {
   return true;
 }
 function requireCsrf(req,res,user) {
-  if(!requestOriginOK(req)) { fail(res,403,'Request origin is not allowed.'); return false; }
-  if(user && !safeEqual(req.headers['x-csrf-token'] || '',user.csrf_token)) { fail(res,403,'Refresh the page and try again.'); return false; }
+  if(!requestOriginOK(req)) { security.event('request.origin.denied'); fail(res,403,'Request origin is not allowed.'); return false; }
+  if(user && !safeEqual(req.headers['x-csrf-token'] || '',user.csrf_token)) { security.event('request.csrf.denied',user.id); fail(res,403,'Refresh the page and try again.'); return false; }
   return true;
 }
 function requireRole(user,role,res) {
@@ -148,7 +155,7 @@ function requireRole(user,role,res) {
 }
 function carFromRow(row) {
   const images=db.prepare('SELECT image_url url,alt_text alt FROM vehicle_images WHERE vehicle_id=? ORDER BY sort_order').all(row.id);
-  const {dealer_id,listing_data,...publicRow}=row;
+  const {dealer_id,listing_data,vin,...publicRow}=row;
   const data=row.listing_data?JSON.parse(row.listing_data):{};delete data.vin;delete data.registrationNumber;delete data.businessAddress;
   const dealer=row.dealer_name ? { name:row.dealer_name, type:row.seller_type||'dealer', city:row.dealer_city, region:row.dealer_region||'', status:row.dealer_status, phone:row.public_phone?row.dealer_phone:'', whatsapp:row.public_whatsapp?row.dealer_whatsapp:'', website:row.dealer_website||'', profileId:dealer_id } : null;
   return {...publicRow, listingData:data, price:row.price_minor/100, images, dealer, is_demo:Boolean(row.is_demo)};
@@ -227,13 +234,20 @@ function adminLog(actor,action,type,subject,details={}) {
 function addNotification(userId,kind,bodyText) {
   if(userId)db.prepare('INSERT INTO notifications(id,user_id,kind,body) VALUES(?,?,?,?)').run(id(),userId,kind,String(bodyText).slice(0,240));
 }
+const authLimit=createLimiter();
+const accountAuthLimit=createLimiter({limit:10});
 function rateLimit(req,res) {
-  const ip=String(req.socket.remoteAddress||'unknown'); const now=Date.now();
-  const state=authAttempts.get(ip)||{count:0,start:now}; if(now-state.start>15*60*1000){state.count=0;state.start=now;}
-  state.count++;authAttempts.set(ip,state);
-  if(state.count>15){fail(res,429,'Too many attempts. Try again in 15 minutes.');return false;}
+  // Never trust arbitrary forwarding headers for security decisions.
+  const client=String(req.socket.remoteAddress||'unknown');
+  if(!authLimit(client)){security.event('auth.rate_limited');res.setHeader('Retry-After','900');fail(res,429,'Too many attempts. Try again in 15 minutes.');return false;}
   return true;
 }
+const security=createSecurity({db,send,body,requireCsrf,verifyPassword:async(userId,password)=>{
+  if(password.length>200)return false;
+  const row=db.prepare('SELECT password_hash,password_salt FROM users WHERE id=?').get(userId);
+  if(!row)return false;
+  return safeEqual(Buffer.from(await scrypt(password,row.password_salt,64)).toString('hex'),row.password_hash);
+}});
 
 const listingBilling=createListingBilling({db,send,body,requireCsrf,adminLog});
 const adminOperations=createAdminOperations({db,send,fail,body,requireCsrf,adminLog});
@@ -242,6 +256,8 @@ const paymentPreparation=createPaymentPreparation({db,send,body,requireCsrf,admi
 const buyerOperations=createBuyerOperations({db,send,fail,body,requireCsrf,identityService:sellerOperations,adminLog});
 async function api(req,res,url) {
   const p=url.pathname; const method=req.method; const user=session(req);
+  if(await security.handler(req,res,url,user))return;
+  if(security.guard(req,res,url,user))return;
   if(await paymentPreparation(req,res,url,user))return;
   if(await listingBilling(req,res,url,user))return;
   if(await adminOperations(req,res,url,user))return;
@@ -309,22 +325,27 @@ async function api(req,res,url) {
   if(p==='/api/auth/login'&&method==='POST') {
     if(!requireCsrf(req,res,null)||!rateLimit(req,res)) return;
     const b=await body(req);const email=String(b.email||'').trim().toLowerCase();const password=String(b.password||'');
+    if(email.length>254||password.length>200)return fail(res,400,'Invalid login input.');
+    if(!accountAuthLimit(hash(email))){security.event('auth.account.rate_limited');return fail(res,429,'Too many attempts. Try again in 15 minutes.');}
     const row=db.prepare('SELECT id,email,password_hash,password_salt,role,status,email_verified FROM users WHERE email=?').get(email);
     const salt=row?.password_salt||'invalid-user-salt';const digest=await scrypt(password,salt,64);const expected=Buffer.from(row?.password_hash||'00'.repeat(64),'hex');
-    if(!row||row.status!=='active'||!safeEqual(Buffer.from(digest).toString('hex'),expected.toString('hex'))) return fail(res,401,'Email or password is incorrect.');
-    const csrfToken=setSession(res,row.id);return send(res,200,{user:{id:row.id,email:row.email,role:row.role,emailVerified:Boolean(row.email_verified)},csrfToken});
+    if(!row||row.status!=='active'||!safeEqual(Buffer.from(digest).toString('hex'),expected.toString('hex'))){security.event('auth.login.failed');return fail(res,401,'Email or password is incorrect.');}
+    const factor=security.loginFactor(row,String(b.code||''));
+    if(factor.error)return send(res,401,{error:factor.error,mfaRequired:true});
+    security.event('auth.login.succeeded',row.id);
+    const csrfToken=setSession(res,row.id,factor.verified);return send(res,200,{user:{id:row.id,email:row.email,role:row.role,emailVerified:Boolean(row.email_verified)},csrfToken});
   }
   if(p==='/api/auth/password'&&method==='POST') {
-    if(!requireRole(user,['buyer','dealer','admin'],res)||!requireCsrf(req,res,user))return;
+    if(!requireRole(user,['buyer','dealer','admin'],res)||!requireCsrf(req,res,user)||!rateLimit(req,res))return;
     const b=await body(req);const currentPassword=String(b.currentPassword||''),newPassword=String(b.newPassword||'');
-    if(newPassword.length<12||newPassword.length>200)return fail(res,400,'Use a new password between 12 and 200 characters.');
+    if(currentPassword.length>200||newPassword.length<12||newPassword.length>200)return fail(res,400,'Use a new password between 12 and 200 characters.');
     const account=db.prepare('SELECT password_hash,password_salt FROM users WHERE id=?').get(user.id);
     const currentDigest=await scrypt(currentPassword,account.password_salt,64);
     if(!safeEqual(Buffer.from(currentDigest).toString('hex'),account.password_hash))return fail(res,401,'Current password is incorrect.');
     const salt=randomBytes(16).toString('hex');const digest=await scrypt(newPassword,salt,64);
     db.prepare('UPDATE users SET password_hash=?,password_salt=? WHERE id=?').run(Buffer.from(digest).toString('hex'),salt,user.id);
     db.prepare('DELETE FROM sessions WHERE user_id=?').run(user.id);
-    const csrfToken=setSession(res,user.id);
+    const csrfToken=setSession(res,user.id,!!user.mfa_verified);
     return send(res,200,{ok:true,csrfToken});
   }
   if(p==='/api/auth/logout'&&method==='POST') {
@@ -654,14 +675,17 @@ async function serveStatic(req,res,url) {
   let pathname;try{pathname=decodeURIComponent(url.pathname);}catch{return fail(res,400,'Invalid path.');}
   if(pathname==='/')pathname='/index.html';
   if(pathname==='/admin')pathname='/index.html';
+  // Deny dotfiles and anything except build assets, including backup/source extensions.
+  if(pathname.split('/').some(part=>part.startsWith('.'))||/\.(?:sqlite(?:-wal|-shm)?|db|env|sql|mjs|ya?ml|md|lock|bak|enc)$/i.test(pathname))return fail(res,404,'Not found.');
   const candidate=resolve(staticRoot,'.'+pathname);
   if(candidate!==staticRoot && !candidate.startsWith(staticRoot+sep))return fail(res,404,'Not found.');
   let file=candidate;
-  try { const st=await import('node:fs/promises').then(m=>m.stat(file)); if(!st.isFile())throw new Error(); }
+  try { const st=await import('node:fs/promises').then(m=>m.stat(file)); if(!st.isFile())throw new Error(); const actual=await realpath(file);if(!actual.startsWith(await realpath(staticRoot)+sep))return fail(res,404,'Not found.'); }
   catch {
     // App routes share one shell; private data is still checked by API role guards.
     if(pathname.startsWith('/api/'))return fail(res,404,'Route not found.');
     file=join(staticRoot,'index.html');
+    try{await stat(file);}catch{return fail(res,503,'Frontend build unavailable. Run the frontend development server or build the application.');}
   }
   const headers={
     'Content-Type':mime[extname(file)]||'application/octet-stream',
@@ -677,6 +701,11 @@ async function serveStatic(req,res,url) {
 }
 
 const server=createServer(async(req,res)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Referrer-Policy','no-referrer');
+  if(prod)res.setHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains');
+  res.on('finish',()=>{if([401,403,429].includes(res.statusCode))security.event('http.denied.'+res.statusCode);});
   try {
     const url=new URL(req.url||'/',origin);
     if(url.pathname.startsWith('/api/')) {
@@ -691,9 +720,11 @@ const server=createServer(async(req,res)=>{
     return fail(res,error.status||500,error.status?error.message:'The request could not be completed.');
   }
 });
+server.requestTimeout=30000;server.headersTimeout=15000;server.keepAliveTimeout=5000;server.maxHeadersCount=100;
 server.listen(port,process.env.HOST||'127.0.0.1',()=>console.log(`Apex marketplace listening on ${process.env.HOST||'127.0.0.1'}:${port}`));
 process.on('SIGINT',()=>{server.close(()=>{db.close();process.exit(0);});});
 process.on('SIGTERM',()=>{server.close(()=>{db.close();process.exit(0);});});
+
 
 
 
