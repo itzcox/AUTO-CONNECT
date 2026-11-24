@@ -258,13 +258,14 @@ async function api(req,res,url) {
   const p=url.pathname; const method=req.method; const user=session(req);
   if(await security.handler(req,res,url,user))return;
   if(security.guard(req,res,url,user))return;
+  if(process.env.APP_ENV==='staging'&&['/api/listing-billing/checkout','/api/listing-billing/verify'].includes(p))return fail(res,503,'Payments are unavailable on the Auto Connect test site.');
   if(await paymentPreparation(req,res,url,user))return;
   if(await listingBilling(req,res,url,user))return;
   if(await adminOperations(req,res,url,user))return;
   if(await sellerOperations(req,res,url,user))return;
   if(await buyerOperations(req,res,url,user))return;
   if(p==='/' && method==='GET') return null;
-  if(p==='/api/health'&&method==='GET') return send(res,200,{status:'ok',service:'apex-marketplace-mvp',database:'connected'});
+  if(p==='/api/health'&&method==='GET') return send(res,200,{status:'ok',service:'apex-marketplace-mvp',database:'connected',testSite:process.env.APP_ENV==='staging'});
   const mediaPath=p.match(/^\/api\/media\/([\w-]+)$/);
   if(mediaPath&&method==='GET'){
     const media=db.prepare(`SELECT m.id,m.vehicle_id,m.mime_type,m.data,v.status,v.deleted_at,v.is_demo,v.dealer_id,dp.status dealer_status,seller.status seller_status
