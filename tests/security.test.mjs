@@ -73,3 +73,18 @@ test('encrypted WAL backup restores committed records, revokes sessions, rejects
     assert.equal(db.prepare('SELECT value FROM records').get().value,'sensitive');
   }finally{db.close();await rm(temp,{recursive:true,force:true});}
 });
+
+test('staging without mail still enforces email verification and mandatory admin MFA',async()=>{
+  const db=new DatabaseSync(':memory:');db.exec(await readFile(new URL('../schema.sql',import.meta.url),'utf8'));
+  const config={db,send:(res,status,data)=>Object.assign(res,{status,data}),body:async()=>({}),requireCsrf:()=>true,verifyPassword:async()=>false};
+  const env={NODE_ENV:'production',APP_ENV:'staging',SECURITY_ENCRYPTION_KEY:'37'.repeat(32)};
+  const security=createSecurity({...config,env});
+  assert.equal(security.emailRequired,true);assert.equal(security.adminMfaRequired,true);
+  const buyer={id:'buyer',email:'buyer@example.test',role:'buyer',email_verified:0};
+  const res={};assert.equal(security.guard({method:'POST'},res,new URL('https://example.test/api/favourites'),buyer),true);assert.equal(res.status,403);
+  const admin={...buyer,role:'admin',email_verified:1};
+  assert.equal(security.guard({method:'GET'},{},new URL('https://example.test/api/admin/dashboard'),admin),true);
+  const mail={};await security.handler({method:'POST',headers:{}},mail,new URL('https://example.test/api/security/email/send'),buyer);assert.equal(mail.status,503);
+  assert.throws(()=>createSecurity({...config,env:{...env,APP_ENV:'production'}}),/RESEND_API_KEY/);
+  db.close();
+});

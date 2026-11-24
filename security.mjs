@@ -62,7 +62,8 @@ export function createSecurity({db, send, body, requireCsrf, verifyPassword, env
   if(production&&!key)throw Error('Production requires SECURITY_ENCRYPTION_KEY.');
   const emailRequired=production||env.REQUIRE_EMAIL_VERIFICATION==='true';
   const adminMfaRequired=production||env.REQUIRE_ADMIN_MFA==='true';
-  if(emailRequired&&(!env.RESEND_API_KEY||!env.MAIL_FROM))throw Error('Email verification requires RESEND_API_KEY and MAIL_FROM.');
+  // Staging can run without email delivery; verification and MFA gates remain enforced.
+  if(emailRequired&&(!env.RESEND_API_KEY||!env.MAIL_FROM)&&env.APP_ENV!=='staging')throw Error('Email verification requires RESEND_API_KEY and MAIL_FROM.');
   db.exec(`CREATE TABLE IF NOT EXISTS account_mfa(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,secret_cipher TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,last_step INTEGER NOT NULL DEFAULT -1,created_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS email_verification_tokens(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS security_events(id TEXT PRIMARY KEY,event TEXT NOT NULL,user_id TEXT,created_at TEXT NOT NULL);
