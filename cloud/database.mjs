@@ -64,7 +64,8 @@ let testFactory;
 export function setTestDatabaseFactory(factory){if(process.env.NODE_ENV!=='test')throw Error('Test database injection is not available in production.');testFactory=factory;}
 export async function createCloudDatabase(){
  if(testFactory&&process.env.NODE_ENV==='test')return testFactory();
- if(!process.env.DATABASE_URL)throw Error('Set DATABASE_URL to the Supabase transaction-pooler URL.');
- const sql=postgres(process.env.DATABASE_URL,{prepare:false,max:3,idle_timeout:20,connect_timeout:15,ssl:{rejectUnauthorized:true},types:{bigint:{to:20,from:[20],serialize:String,parse:value=>{const n=Number(value);if(!Number.isSafeInteger(n))throw Error('Integer exceeds safe range.');return n;}}}});
+ const databaseUrl=process.env.DATABASE_URL||process.env.POSTGRES_URL;
+ if(!databaseUrl)throw Error('Set DATABASE_URL or the Supabase integration POSTGRES_URL.');
+ const sql=postgres(databaseUrl,{prepare:false,max:3,idle_timeout:20,connect_timeout:15,ssl:{rejectUnauthorized:true},types:{bigint:{to:20,from:[20],serialize:String,parse:value=>{const n=Number(value);if(!Number.isSafeInteger(n))throw Error('Integer exceeds safe range.');return n;}}}});
  return createDatabaseAdapter({reserve:async()=>{const connection=await sql.reserve();return {query:(text,args=[])=>connection.unsafe(text,args),release:()=>connection.release()};},close:()=>sql.end()});
 }
