@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import {readFileSync} from 'node:fs';
 import {AsyncLocalStorage} from 'node:async_hooks';
 
 export function translateSql(source){
@@ -66,6 +67,6 @@ export async function createCloudDatabase(){
  if(testFactory&&process.env.NODE_ENV==='test')return testFactory();
  const databaseUrl=process.env.DATABASE_URL||process.env.POSTGRES_URL;
  if(!databaseUrl)throw Error('Set DATABASE_URL or the Supabase integration POSTGRES_URL.');
- const sql=postgres(databaseUrl,{prepare:false,max:3,idle_timeout:20,connect_timeout:15,ssl:{rejectUnauthorized:true},types:{bigint:{to:20,from:[20],serialize:String,parse:value=>{const n=Number(value);if(!Number.isSafeInteger(n))throw Error('Integer exceeds safe range.');return n;}}}});
+ const sql=postgres(databaseUrl,{prepare:false,max:3,idle_timeout:20,connect_timeout:15,ssl:{ca:readFileSync(new URL('./supabase-ca.crt',import.meta.url),'utf8'),rejectUnauthorized:true},types:{bigint:{to:20,from:[20],serialize:String,parse:value=>{const n=Number(value);if(!Number.isSafeInteger(n))throw Error('Integer exceeds safe range.');return n;}}}});
  return createDatabaseAdapter({reserve:async()=>{const connection=await sql.reserve();return {query:(text,args=[])=>connection.unsafe(text,args),release:()=>connection.release()};},close:()=>sql.end()});
 }
