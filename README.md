@@ -62,3 +62,7 @@ The current business model is seller-paid listing publication. Buyers contact se
 See [SECURITY-STRATEGY.md](SECURITY-STRATEGY.md) for the eight security controls, activation steps, deployment limits and recovery procedure. Account security is available at `/security` after signing in. Production requires a built frontend, an exact HTTPS `PUBLIC_ORIGIN`, `SECURITY_ENCRYPTION_KEY`, `RESEND_API_KEY` and `MAIL_FROM`. It enforces email verification before writes and administrator authenticator enrollment before privileged access. Configure the email provider and encryption key before switching an existing site to production.
 
 Run `pnpm security:backup` on the host after configuring independent `BACKUP_ENCRYPTION_KEY`, `BACKUP_DIRECTORY` and `DATABASE_PATH`. It creates an encrypted consistent snapshot and tests a restore to a temporary database. The daily systemd examples in `deploy/` must be installed by the hosting operator; they are not activated by committing them.
+
+## Vercel + Supabase
+
+The cloud migration is documented in [VERCEL-SUPABASE.md](VERCEL-SUPABASE.md). Vercel builds the existing UI and an asynchronous Node API against a private Supabase PostgreSQL schema, Supabase Auth and private Storage. Node 24 is required. `pnpm build:cloud` generates the API from the existing operations modules; `pnpm test` rebuilds it and checks both local and cloud paths. Hosted migrations, email setup, secrets and deployment must be completed before claiming the site is live.

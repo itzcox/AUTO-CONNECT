@@ -21,3 +21,8 @@ Thumbs.db
 *.sqlite-wal
 *.sqlite-shm
 backups/
+
+# Reproducible asynchronous API modules and ported regression tests
+cloud/generated/
+cloud-tests/
+.vercel/
