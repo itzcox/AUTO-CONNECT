@@ -134,7 +134,7 @@ function setSession(res,userId,mfaVerified=false) {
   return csrf;
 }
 async function body(req) {
-  let data=''; let bytes=0; for await (const chunk of req) { bytes+=Buffer.byteLength(chunk); data+=chunk; if(bytes>4_500_000) throw Object.assign(new Error('Request is too large.'),{status:413}); }
+  const chunks=[];let bytes=0;for await(const chunk of req){const buffer=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);bytes+=buffer.length;if(bytes>4_500_000)throw Object.assign(new Error('Request is too large.'),{status:413});chunks.push(buffer);}const data=Buffer.concat(chunks).toString('utf8');
   try { const parsed=data ? JSON.parse(data) : {}; if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error(); return parsed; } catch { throw Object.assign(new Error('Request body must be valid JSON.'),{status:400}); }
 }
 function requestOriginOK(req) {

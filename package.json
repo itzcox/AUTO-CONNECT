@@ -4,29 +4,41 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "concurrently -k -n api,web -c red,cyan \"node --env-file-if-exists=.env --watch server.mjs\" \"vite --host 127.0.0.1\"",
     "dev:web": "vite --host 127.0.0.1",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server.mjs",
-    "test": "node --test",
+    "test": "node scripts/build-cloud.mjs && node --test",
     "test:e2e": "node tests/e2e/run.mjs",
     "check:experience": "node scripts/check-experience.mjs",
-    "security:backup": "node --env-file-if-exists=.env scripts/scheduled-backup.mjs"
+    "security:backup": "node --env-file-if-exists=.env scripts/scheduled-backup.mjs",
+    "build:cloud": "node scripts/build-cloud.mjs",
+    "test:cloud": "node scripts/build-cloud.mjs && node --test cloud-tests/*.test.mjs tests/cloud-postgres.test.mjs",
+    "start:cloud": "node --env-file-if-exists=.env cloud/generated/server.mjs",
+    "db:cloud:schema": "node scripts/build-postgres-schema.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "lucide-react": "^1.70.0",
+    "postgres": "^4.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@babel/generator": "^8.1.3",
+    "@babel/parser": "^8.1.3",
+    "@babel/traverse": "^8.1.3",
+    "@babel/types": "^8.1.3",
+    "@electric-sql/pglite": "^0.6.0",
     "@playwright/test": "^1.65.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.2.1",
     "concurrently": "^10.0.7",
     "tailwindcss": "^4.3.5",
     "vite": "^8.3.6"
-  }
+  },
+  "packageManager": "pnpm@10.11.0"
 }
