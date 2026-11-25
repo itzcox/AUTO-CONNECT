@@ -10,7 +10,11 @@ There is no persistent local SQLite dependency on the Vercel request path. The o
 
 ## Current activation status
 
-Code migration and isolated tests are prepared. A hosted Supabase project, migration application, Storage bucket, email templates, Vercel runtime secrets, cloud administrator and live deployment must still be configured and verified. Installing the integrations does not perform these steps. No live SQLite database contents or existing user passwords have been copied. New staging accounts can be created through Supabase Auth; migrating old user records requires an explicit user-ID mapping and password reset/invitation plan.
+Code migration and isolated tests are prepared in PR #3. The Supabase project `AUTO-CONNECT-test` (`xlqwhkrtoekrzqbfhgkt`, London / eu-west-2) is active. Both reviewed migrations were applied successfully: 48 application tables exist with RLS enabled, and the vehicle-media bucket is private. The security advisor reports informational “RLS Enabled No Policy” findings, expected for this private server-only schema; no browser access policies have been added.
+
+The Vercel dashboard confirmed creation of `auto-connect-test` from the `auto-connect-test` branch, an alias of commit `5bc95837d03e847be6b5e63bb103f94dab620803`. The dashboard import succeeded using this simple branch name after the original slash-containing branch URL failed. Vercel connector project creation returned 403; dashboard creation succeeded, but the connector has not yet listed the new project.
+
+No deployment has started. Runtime credentials, Supabase email template/delivery, administrator enrollment, backups and live end-to-end tests remain pending. Automatic approval review blocked the optional Vercel/Supabase integration pending explicit authorization for database credential access. No live SQLite data or existing passwords have been copied. New staging accounts will use Supabase Auth; old account migration requires an explicit ID-mapping and password-reset plan.
 
 ## Deployment
 
